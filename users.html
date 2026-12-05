@@ -73,6 +73,7 @@
         <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;">
           <label style="display:flex;align-items:center;gap:6px;font-size:13px;"><input type="checkbox" class="pageChk" value="inventory" style="width:auto;margin:0;"> المخزون</label>
           <label style="display:flex;align-items:center;gap:6px;font-size:13px;"><input type="checkbox" class="pageChk" value="sales" style="width:auto;margin:0;"> المبيعات</label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:13px;"><input type="checkbox" class="pageChk" value="best-sellers" style="width:auto;margin:0;"> الأكثر مبيعًا</label>
           <label style="display:flex;align-items:center;gap:6px;font-size:13px;"><input type="checkbox" class="pageChk" value="shortages" style="width:auto;margin:0;"> النواقص</label>
           <label style="display:flex;align-items:center;gap:6px;font-size:13px;"><input type="checkbox" class="pageChk" value="search" style="width:auto;margin:0;"> بحث الأدوية</label>
           <label style="display:flex;align-items:center;gap:6px;font-size:13px;"><input type="checkbox" class="pageChk" value="expenses" style="width:auto;margin:0;"> المصروفات</label>
@@ -233,7 +234,7 @@
     el.className = 'msg ' + type;
   }
 
-  const PAGE_NAMES = { inventory: 'المخزون', sales: 'المبيعات', shortages: 'النواقص', search: 'بحث الأدوية', expenses: 'المصروفات', profit: 'الأرباح' };
+  const PAGE_NAMES = { inventory: 'المخزون', sales: 'المبيعات', 'best-sellers': 'الأكثر مبيعًا', shortages: 'النواقص', search: 'بحث الأدوية', expenses: 'المصروفات', profit: 'الأرباح' };
 
   async function loadUsers() {
     const wrap = document.getElementById('usersTableWrap');
@@ -310,7 +311,7 @@
     if (!u) return;
     const current = u.allowed_pages || [];
 
-    const options = ['inventory', 'sales', 'shortages', 'search', 'expenses', 'profit'];
+    const options = ['inventory', 'sales', 'best-sellers', 'shortages', 'search', 'expenses', 'profit'];
     let html = '<div style="position:fixed;inset:0;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px;" id="permModal">' +
       '<div style="background:#ffffff;border-radius:14px;padding:20px;max-width:340px;width:100%;">' +
       '<h3 style="margin-bottom:14px;color:#0d9488;">صلاحيات ' + escapeHtml(u.full_name) + '</h3>';

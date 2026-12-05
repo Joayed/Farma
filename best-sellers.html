@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>الأكثر مبيعًا - نظام إدارة الصيدلية</title>
+<script src="supabase-lib.js"></script>
+<link rel="stylesheet" href="style.css">
+<style>
+.best-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0}
+.best-toolbar input{flex:1;min-width:190px;margin:0;height:42px}
+.best-toolbar select{width:auto;min-width:150px;margin:0;height:42px}
+.best-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.best-summary .summary-card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:13px 15px}
+.best-summary .summary-label{font-size:11px;color:var(--text-muted);margin-bottom:4px}
+.best-summary .summary-value{font-size:20px;font-weight:800;color:var(--primary-dark)}
+.best-table{width:100%;min-width:560px;border-collapse:collapse;table-layout:auto}
+.best-table td,.best-table th{padding:11px 8px}
+.best-table .rank{width:55px;text-align:center;font-weight:800;color:var(--primary-dark)}
+.best-product{font-weight:750}.best-en{display:block;font-size:11px;color:var(--text-muted);font-weight:400;margin-top:3px}
+.best-quantity{font-weight:800;white-space:nowrap}.best-revenue{font-weight:750;white-space:nowrap;color:var(--primary-dark)}
+.best-footnote{font-size:12px;color:var(--text-muted);line-height:1.8;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:11px;margin-top:14px}
+@media(max-width:600px){.best-summary{grid-template-columns:1fr 1fr}.best-toolbar input{min-width:100%}.best-toolbar select{flex:1}}
+</style>
+</head>
+<body class="has-sidebar">
+<header><button id="menuToggle">☰</button><h1>📦 نظام إدارة الصيدلية</h1><div><span class="userinfo" id="userinfo"></span><button id="logoutBtn" style="margin-right:8px">خروج</button></div></header>
+<nav>
+  <a href="inventory.html">المخزون</a><a href="sales.html">المبيعات</a><a href="invoices.html">🧾 الفواتير</a><a href="best-sellers.html" class="active">🏆 الأكثر مبيعًا</a><a href="customers.html">👥 العملاء</a><a href="shortages.html">النواقص</a><a href="expenses.html">المصروفات</a><a href="profit.html">الأرباح</a><a href="search.html">🔍 بحث الأدوية</a><a href="users.html">الإعدادات</a>
+</nav>
+<div id="sidebarOverlay" class="sidebar-overlay"></div>
+<div class="main-content"><div class="card">
+  <h2>🏆 المنتجات الأكثر مبيعًا</h2>
+  <p style="font-size:13px;color:var(--text-muted);line-height:1.7">ترتيب المنتجات حسب الكمية المباعة من الفواتير خلال الفترة المحددة.</p>
+  <div class="best-toolbar">
+    <input id="searchBox" type="search" placeholder="ابحث باسم المنتج..." aria-label="ابحث باسم المنتج">
+    <select id="rangeSelect" aria-label="الفترة الزمنية">
+      <option value="today">اليوم</option><option value="week">آخر 7 أيام</option><option value="month" selected>الشهر الحالي</option><option value="all">كل الوقت</option>
+    </select>
+    <button id="refreshBtn" type="button">تحديث</button>
+  </div>
+  <div class="best-summary" id="summary"><div class="summary-card"><div class="summary-label">المنتجات المباعة</div><div class="summary-value">—</div></div><div class="summary-card"><div class="summary-label">بنود البيع بالفواتير</div><div class="summary-value">—</div></div><div class="summary-card"><div class="summary-label">قيمة البيع</div><div class="summary-value">—</div></div></div>
+  <div id="reportWrap"><p class="loading">جاري تحميل المبيعات...</p></div>
+  <p class="best-footnote">تُحوّل الكميات إلى وحدة المنتج الصغرى (مثل القرص أو القطعة) عند توفر بيانات العبوة، حتى تكون مقارنة العلب والشرائط عادلة. إذا كان المنتج محذوفًا أو بياناته غير متاحة، تُعرض الكمية بوحدة البيع الأصلية المسجلة. قيمة البيع مأخوذة من بنود الفواتير بعد الخصم، ويتحدّث التقرير عند تعديل الفاتورة لأنه مرتبط بسجلات المبيعات.</p>
+</div></div>
+<script src="config.js"></script>
+<script>
+(() => {
+  const PAGE_SIZE = 1000;
+  let rows = [];
+  let loadSequence = 0;
+  const numberFormat = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 });
+  const moneyFormat = new Intl.NumberFormat('ar-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const esc = value => { const node = document.createElement('span'); node.textContent = value == null ? '' : String(value); return node.innerHTML; };
+  const todayCairoParts = date => {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(date);
+    return Object.fromEntries(parts.filter(p => p.type !== 'literal').map(p => [p.type, Number(p.value)]));
+  };
+  function rangeStart(value) {
+    if (value === 'all') return null;
+    const now = new Date();
+    const p = todayCairoParts(now);
+    const utcAtNowWallClock = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+    const offsetMs = utcAtNowWallClock - Math.floor(now.getTime() / 1000) * 1000;
+    const day = new Date(Date.UTC(p.year, p.month - 1, p.day));
+    if (value === 'week') day.setUTCDate(day.getUTCDate() - 6);
+    if (value === 'month') day.setUTCDate(1);
+    return new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()) - offsetMs).toISOString();
+  }
+  function quantityInSmallestUnit(sale, product) {
+    const qty = Number(sale.quantity) || 0;
+    if (!product) return { quantity: qty, unit: sale.unit_sold || 'وحدة' };
+    const mediumToSmall = Number(product.unit_medium_to_small) || 1;
+    const largeToMedium = Number(product.unit_large_to_medium) || 1;
+    if (sale.unit_sold === product.unit_large) return { quantity: qty * mediumToSmall * largeToMedium, unit: product.unit_small || sale.unit_sold || 'وحدة' };
+    if (sale.unit_sold === product.unit_medium) return { quantity: qty * mediumToSmall, unit: product.unit_small || sale.unit_sold || 'وحدة' };
+    return { quantity: qty, unit: product.unit_small || sale.unit_sold || 'وحدة' };
+  }
+  function aggregate(sales) {
+    const products = new Map();
+    let totalRevenue = 0;
+    for (const sale of sales) {
+      const product = sale.products || null;
+      const name = product?.name || sale.product_name_snapshot || 'منتج محذوف';
+      const identity = sale.product_id || ('name:' + name.trim().toLocaleLowerCase());
+      const converted = quantityInSmallestUnit(sale, product);
+      let item = products.get(identity);
+      if (!item) {
+        item = { name, nameEn: product?.name_en || '', quantity: 0, unit: converted.unit, revenue: 0, lines: 0 };
+        products.set(identity, item);
+      }
+      item.quantity += converted.quantity;
+      item.revenue += Number(sale.sale_price) || 0;
+      item.lines += 1;
+      totalRevenue += Number(sale.sale_price) || 0;
+    }
+    return { products: [...products.values()].sort((a, b) => b.quantity - a.quantity || b.revenue - a.revenue), totalRevenue, totalLines: sales.length };
+  }
+  function draw() {
+    const q = document.getElementById('searchBox').value.trim().toLocaleLowerCase();
+    const filtered = rows.filter(item => !q || (item.name + ' ' + item.nameEn).toLocaleLowerCase().includes(q));
+    const summary = aggregate(window._bestSellerSales || []);
+    document.getElementById('summary').innerHTML =
+      '<div class="summary-card"><div class="summary-label">المنتجات المباعة</div><div class="summary-value">' + numberFormat.format(summary.products.length) + '</div></div>' +
+      '<div class="summary-card"><div class="summary-label">بنود البيع بالفواتير</div><div class="summary-value">' + numberFormat.format(summary.totalLines) + '</div></div>' +
+      '<div class="summary-card"><div class="summary-label">قيمة البيع</div><div class="summary-value">' + moneyFormat.format(summary.totalRevenue) + ' ج.م</div></div>';
+    const wrap = document.getElementById('reportWrap');
+    if (!filtered.length) { wrap.innerHTML = '<p class="empty-ok">لا توجد منتجات مباعة مطابقة للفترة أو البحث.</p>'; return; }
+    const visible = filtered.slice(0, 50);
+    wrap.innerHTML = '<div style="overflow-x:auto"><table class="best-table"><thead><tr><th class="rank">الترتيب</th><th>المنتج</th><th>الكمية المباعة*</th><th>عدد بنود البيع</th><th>قيمة البيع</th></tr></thead><tbody>' + visible.map((item, index) =>
+      '<tr><td class="rank">' + (index + 1) + '</td><td><span class="best-product">' + esc(item.name) + '</span>' + (item.nameEn ? '<span class="best-en">' + esc(item.nameEn) + '</span>' : '') + '</td><td class="best-quantity">' + numberFormat.format(item.quantity) + ' ' + esc(item.unit) + '</td><td>' + numberFormat.format(item.lines) + '</td><td class="best-revenue">' + moneyFormat.format(item.revenue) + ' ج.م</td></tr>'
+    ).join('') + '</tbody></table></div>' + (filtered.length > 50 ? '<p style="font-size:12px;color:var(--text-muted);margin-top:8px">يعرض أول 50 منتجًا؛ استخدم البحث لتحديد منتج.</p>' : '');
+  }
+  async function loadReport() {
+    const sequence = ++loadSequence;
+    const wrap = document.getElementById('reportWrap');
+    wrap.innerHTML = '<p class="loading">جاري تحميل بيانات الفواتير...</p>';
+    const start = rangeStart(document.getElementById('rangeSelect').value);
+    const allSales = [];
+    let from = 0;
+    try {
+      while (true) {
+        let query = sb.from('sales').select('quantity, unit_sold, sale_price, created_at, product_id, product_name_snapshot, products(name, name_en, unit_small, unit_medium, unit_large, unit_medium_to_small, unit_large_to_medium)').order('created_at', { ascending: false }).range(from, from + PAGE_SIZE - 1);
+        if (start) query = query.gte('created_at', start);
+        const { data, error } = await query;
+        if (error) throw error;
+        const batch = data || [];
+        allSales.push(...batch);
+        if (batch.length < PAGE_SIZE) break;
+        from += PAGE_SIZE;
+      }
+      if (sequence !== loadSequence) return;
+      window._bestSellerSales = allSales;
+      const result = aggregate(allSales);
+      rows = result.products;
+      draw();
+    } catch (error) {
+      if (sequence !== loadSequence) return;
+      wrap.innerHTML = '<p class="msg error">تعذّر تحميل بيانات الفواتير: ' + esc(error.message || 'خطأ غير معروف') + '</p>';
+    }
+  }
+  document.getElementById('rangeSelect').addEventListener('change', loadReport);
+  document.getElementById('refreshBtn').addEventListener('click', loadReport);
+  document.getElementById('searchBox').addEventListener('input', draw);
+  document.getElementById('logoutBtn').addEventListener('click', async () => { await sb.auth.signOut(); location.href = 'index.html'; });
+  (async () => {
+    const auth = await requireAuth();
+    if (!auth) return;
+    if (!guardPageAccess(auth.profile, 'best-sellers')) return;
+    document.getElementById('userinfo').textContent = auth.profile.full_name + ' (' + (auth.profile.role === 'admin' ? 'أدمن' : 'موظف') + ')';
+    await loadReport();
+  })();
+})();
+</script>
+</body>
+</html>
