@@ -118,7 +118,7 @@
     // الـ view "shortages" بيقارن المخزون بالحد الأدنى تلقائيًا من قاعدة البيانات
     const { data: viewRows, error } = await fetchAllRows(() => sb
       .from('shortages')
-      .select('product_id, name, quantity_smallest_unit, min_stock_threshold')
+      .select('product_id, name, name_en, quantity_smallest_unit, min_stock_threshold')
       .order('name'));
 
     if (error) {
@@ -137,7 +137,7 @@
     if (zeroIds.length) {
       const { data: zeroProducts } = await sb
         .from('products')
-        .select('id, name, min_stock_threshold')
+        .select('id, name, name_en, min_stock_threshold')
         .in('id', zeroIds)
         .gt('min_stock_threshold', 0)
         .limit(5000);
@@ -168,6 +168,7 @@
           .map(product => ({
             product_id: product.id,
             name: product.name,
+            name_en: product.name_en,
             quantity_smallest_unit: 0,
             min_stock_threshold: product.min_stock_threshold
           }));
@@ -260,7 +261,7 @@
       const product = lowStockUnitsMap[s.product_id] || {};
       const latest = Date.parse(lowStockLatestSaleDates[s.product_id] || '');
       const matchesSearch = shortageSearchMatches([
-        s.name, product.name, product.name_en, product.active_ingredient,
+        s.name, s.name_en, product.name, product.name_en, product.active_ingredient,
         product.concentration, product.drug_type, product.classification,
         product.supplier, product.qr_code
       ], term);
