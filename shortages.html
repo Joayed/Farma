@@ -237,24 +237,12 @@
   function unitLabel(product, level) { const key = product && product['unit_' + level]; if (!key) return ''; return key === 'other' ? (product.other_note || 'أخرى') : (UNIT_LABELS[key] || key); }
   function formatUnitCount(count, label) {
     const n = Math.floor(Number(count) || 0);
-    const forms = {
-      'علبة': { one: 'علبة', two: 'علبتان', few: 'علب', many: 'علبة' },
-      'شريط': { one: 'شريط', two: 'شريطان', few: 'شرائط', many: 'شريط' },
-      'قطعة': { one: 'قطعة', two: 'قطعتان', few: 'قطع', many: 'قطعة' },
-      'أمبولة': { one: 'أمبولة', two: 'أمبولتان', few: 'أمبولات', many: 'أمبولة' },
-      'كيس': { one: 'كيس', two: 'كيسان', few: 'أكياس', many: 'كيس' },
-      'فيال': { one: 'فيال', two: 'فيالان', few: 'فيالات', many: 'فيال' },
-      'سرنجة': { one: 'سرنجة', two: 'سرنجتان', few: 'سرنجات', many: 'سرنجة' },
-      'لبوس': { one: 'لبوس', two: 'لبوستان', few: 'لبوسات', many: 'لبوس' },
-      'زجاجة': { one: 'زجاجة', two: 'زجاجتان', few: 'زجاجات', many: 'زجاجة' },
-      'أنبوبة': { one: 'أنبوبة', two: 'أنبوبتان', few: 'أنابيب', many: 'أنبوبة' },
-      'قطّارة': { one: 'قطّارة', two: 'قطّارتان', few: 'قطّارات', many: 'قطّارة' },
-      'عبوة': { one: 'عبوة', two: 'عبوتان', few: 'عبوات', many: 'عبوة' }
-    }[label];
-    if (!forms) return n.toLocaleString('ar-EG') + ' ' + (label || 'وحدة');
-    if (n === 1) return forms.one;
-    if (n === 2) return forms.two;
-    return n.toLocaleString('ar-EG') + ' ' + (n >= 3 && n <= 10 ? forms.few : forms.many);
+    const plurals = {
+      'علبة': 'علب', 'شريط': 'شرائط', 'قطعة': 'قطع', 'أمبولة': 'أمبولات',
+      'كيس': 'أكياس', 'فيال': 'فيالات', 'سرنجة': 'سرنجات', 'لبوس': 'لبوسات',
+      'زجاجة': 'زجاجات', 'أنبوبة': 'أنابيب', 'قطّارة': 'قطّارات', 'عبوة': 'عبوات'
+    };
+    return n.toLocaleString('en-US') + ' ' + (n === 1 ? (label || 'وحدة') : (plurals[label] || label || 'وحدة'));
   }
   function allowedDisplayLevels(product) {
     if (product && product.retail_allowed === false && product.unit_medium) return ['medium'];
@@ -283,22 +271,25 @@
       { level: 'small', ratio: 1 }
     ];
     for (const item of levels) {
-      if (!allowed.includes(item.level) || !product['unit_' + item.level] || item.ratio <= 0) continue;
+      // اعرض الرصيد بوحدات التغليف المعروفة أولًا (علب ثم شرائط)،
+      // حتى لو لم تكن مفعّلة كوحدة بيع منفردة. الوحدة الأصغر وحدها
+      // تظل مشروطة بالسماح ببيعها وبوجود اسم صريح لها.
+      if (!product['unit_' + item.level] || item.ratio <= 0) continue;
+      if (item.level === 'small' && !allowed.includes('small')) continue;
       const count = Math.floor((qty + 1e-9) / item.ratio);
       if (count > 0) {
         parts.push(formatUnitCount(count, unitLabel(product, item.level)));
         qty = Math.max(0, qty - count * item.ratio);
       }
     }
-    if (qty > 1e-9) {
-      const smallLabel = unitLabel(product, 'small') || 'وحدة صغيرة';
-      parts.push(allowed.includes('small')
-        ? formatUnitCount(qty, smallLabel)
-        : formatUnitCount(qty, smallLabel) + ' (غير مسموح ببيعها منفردة)');
+    if (qty > 1e-9 && allowed.includes('small') && unitLabel(product, 'small')) {
+      const smallLabel = unitLabel(product, 'small');
+      parts.push(formatUnitCount(qty, smallLabel));
     }
     if (!parts.length) {
-      const smallestAllowed = ['large', 'medium', 'small'].find(level => allowed.includes(level) && product['unit_' + level]);
-      return '0 ' + (smallestAllowed ? unitLabel(product, smallestAllowed) : 'وحدة');
+      const packageLevel = ['large', 'medium'].find(level => product['unit_' + level]);
+      const displayLevel = packageLevel || (allowed.includes('small') && product.unit_small ? 'small' : null);
+      return '0 ' + (displayLevel ? unitLabel(product, displayLevel) : 'وحدة');
     }
     return parts.join(' + ');
   }
