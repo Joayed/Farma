@@ -106,7 +106,7 @@
   async function loadLowStock() {
     const wrap = document.getElementById('lowStockWrap');
     // الـ view "shortages" بيقارن المخزون بالحد الأدنى تلقائيًا من قاعدة البيانات
-    const { data, error } = await sb
+    const { data: viewRows, error } = await sb
       .from('shortages')
       .select('product_id, name, quantity_smallest_unit, min_stock_threshold');
 
@@ -114,7 +114,56 @@
       wrap.innerHTML = '<p style="color:#f28b82;">تعذّر تحميل النواقص: ' + error.message + '</p>';
       return;
     }
-    if (!data || data.length === 0) {
+    // احتياطًا، راجع الأصناف التي وصلت لصفر مباشرةً. هذا يعالج أي اختلاف
+    // بين الـ view وواجهة العميل، مع إبقاء الطلبات المفتوحة مستبعدة.
+    const { data: zeroInventory } = await sb
+      .from('inventory')
+      .select('product_id, quantity_smallest_unit')
+      .lte('quantity_smallest_unit', 0)
+      .limit(5000);
+    const zeroIds = (zeroInventory || []).map(row => row.product_id).filter(Boolean);
+    let fallbackRows = [];
+    if (zeroIds.length) {
+      const { data: zeroProducts } = await sb
+        .from('products')
+        .select('id, name, min_stock_threshold')
+        .in('id', zeroIds)
+        .gt('min_stock_threshold', 0)
+        .limit(5000);
+      const candidates = (zeroProducts || []).filter(product => !(viewRows || []).some(row => row.product_id === product.id));
+      if (candidates.length) {
+        const candidateIds = candidates.map(product => product.id);
+        const { data: orderItems } = await sb
+          .from('purchase_order_items')
+          .select('product_id, order_id')
+          .in('product_id', candidateIds)
+          .limit(5000);
+        const orderIds = (orderItems || []).map(item => item.order_id).filter(Boolean);
+        let pendingOrderIds = new Set();
+        if (orderIds.length) {
+          const { data: pendingOrders } = await sb
+            .from('purchase_orders')
+            .select('id')
+            .in('id', orderIds)
+            .eq('status', 'ordered')
+            .limit(5000);
+          pendingOrderIds = new Set((pendingOrders || []).map(order => order.id));
+        }
+        const pendingProductIds = new Set((orderItems || [])
+          .filter(item => pendingOrderIds.has(item.order_id))
+          .map(item => item.product_id));
+        fallbackRows = candidates
+          .filter(product => !pendingProductIds.has(product.id))
+          .map(product => ({
+            product_id: product.id,
+            name: product.name,
+            quantity_smallest_unit: 0,
+            min_stock_threshold: product.min_stock_threshold
+          }));
+      }
+    }
+    const data = [...(viewRows || []), ...fallbackRows];
+    if (data.length === 0) {
       wrap.innerHTML = '<p class="empty-ok">✅ مفيش أصناف ناقصة دلوقتي</p>';
       return;
     }
