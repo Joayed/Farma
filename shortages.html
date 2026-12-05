@@ -180,7 +180,7 @@
     }
 
     const ids = data.map(s => s.product_id);
-    const { data: unitsData } = await sb.from('products').select('id, name_en, supplier, qr_code, unit_large, unit_large_to_medium, unit_medium, unit_medium_to_small, unit_small, other_note').in('id', ids);
+    const { data: unitsData } = await sb.from('products').select('id, name, name_en, supplier, active_ingredient, concentration, drug_type, classification, qr_code, unit_large, unit_large_to_medium, unit_medium, unit_medium_to_small, unit_small, other_note').in('id', ids);
     const { data: recentSales } = await sb.from('sales').select('product_id, created_at').in('product_id', ids).order('created_at', { ascending: false }).limit(5000);
     const latestSaleDates = {};
     (recentSales || []).forEach(sale => { if (!latestSaleDates[sale.product_id]) latestSaleDates[sale.product_id] = sale.created_at; });
@@ -211,6 +211,26 @@
   }
 
   function scheduleShortagesRender() { clearTimeout(shortagesRenderTimer); shortagesRenderTimer = setTimeout(renderLowStock, 180); }
+  function normalizeShortageSearch(s) {
+    return (s || '').toString().toLowerCase()
+      .normalize('NFKD')
+      .replace(/[\u064B-\u065F\u0670]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .replace(/ؤ/g, 'و')
+      .replace(/ئ/g, 'ي')
+      .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660))
+      .replace(/[\s\-_./،,]+/g, '');
+  }
+  function shortageSearchMatches(fields, term) {
+    if (!term) return true;
+    const haystack = normalizeShortageSearch(fields.filter(Boolean).join(' '));
+    const compactTerm = normalizeShortageSearch(term);
+    if (haystack.includes(compactTerm)) return true;
+    return term.trim().split(/\s+/).filter(Boolean)
+      .every(word => haystack.includes(normalizeShortageSearch(word)));
+  }
   function unitLabel(product, level) { const key = product && product['unit_' + level]; if (!key) return ''; return key === 'other' ? (product.other_note || 'أخرى') : (UNIT_LABELS[key] || key); }
   function totalSmallPerBox(product) {
     const mediumToSmall = Number(product && product.unit_medium_to_small) || 1;
@@ -239,8 +259,12 @@
     let rows = lowStockRows.filter(s => {
       const product = lowStockUnitsMap[s.product_id] || {};
       const latest = Date.parse(lowStockLatestSaleDates[s.product_id] || '');
-      const text = [s.name, product.name_en, product.qr_code].filter(Boolean).join(' ').toLowerCase();
-      return (!term || text.includes(term)) && (!cutoff || (latest && latest >= cutoff));
+      const matchesSearch = shortageSearchMatches([
+        s.name, product.name, product.name_en, product.active_ingredient,
+        product.concentration, product.drug_type, product.classification,
+        product.supplier, product.qr_code
+      ], term);
+      return matchesSearch && (!cutoff || (latest && latest >= cutoff));
     });
     rows.sort((a,b) => sort === 'stock' ? Number(a.quantity_smallest_unit)-Number(b.quantity_smallest_unit) : sort === 'recent' ? (Date.parse(lowStockLatestSaleDates[b.product_id] || '') || 0) - (Date.parse(lowStockLatestSaleDates[a.product_id] || '') || 0) : String(a.name || '').localeCompare(String(b.name || ''), 'ar'));
     if (!rows.length) { wrap.innerHTML = '<p class="empty-ok">لا توجد نتائج مطابقة للفلاتر الحالية</p>'; return; }
