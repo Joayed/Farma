@@ -79,8 +79,10 @@
         inventory_insufficient_to_reverse: 'لا يمكن تقليل الكمية لأن المخزون الحالي أقل من الكمية التي سيتم عكسها.',
         invalid_quantity: 'اكتب كمية صحيحة أكبر من صفر.',
         order_item_not_found: 'الصنف غير موجود في الطلبية.',
+        order_not_found: 'الطلبية غير موجودة.',
         order_not_editable: 'لا يمكن تعديل طلبية ملغاة.',
         order_not_open: 'الطلبية لم تعد مفتوحة لهذا الإجراء.',
+        only_pending_or_cancelled_orders_can_be_deleted: 'لا يمكن حذف طلبية تم استلامها؛ استخدم إجراء عكس الاستلام أولًا.',
         admin_only: 'التعديل متاح للأدمن فقط.'
       };
       const key = Object.keys(messages).find(k => code.includes(k));
@@ -133,7 +135,7 @@
         ).join('');
         const manageHeader = canManageItems ? '<th>تعديل الصنف</th>' : '';
         const orderButtons = isAdmin && order.status === 'ordered'
-          ? '<div style="display:flex;gap:8px;margin-top:12px"><button type="button" onclick="receiveOrder(\'' + order.id + '\')">✅ تم الاستلام</button><button type="button" class="danger" onclick="cancelOrder(\'' + order.id + '\')">إلغاء الطلبية</button></div>'
+          ? '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button type="button" onclick="receiveOrder(\'' + order.id + '\')">✅ تم الاستلام</button><button type="button" class="danger" onclick="cancelOrder(\'' + order.id + '\')">إلغاء الطلبية</button><button type="button" class="danger" onclick="deleteOrder(\'' + order.id + '\')">🗑️ حذف الطلبية</button></div>'
           : isAdmin && order.status === 'cancelled'
             ? '<div style="margin-top:12px"><button type="button" class="danger" onclick="deleteOrder(\'' + order.id + '\')">🗑️ حذف الطلبية نهائيًا</button></div>'
             : '';
@@ -171,7 +173,7 @@
     };
 
     window.deleteOrder = async function (id) {
-      if (!confirm('سيتم حذف الطلبية الملغاة وتفاصيلها نهائيًا. هل تريد المتابعة؟')) return;
+      if (!confirm('سيتم حذف الطلبية المعلقة أو الملغاة وتفاصيلها نهائيًا. لم تتم إضافة الطلبية المعلقة إلى المخزون، وسيعود الصنف للظهور في النواقص. هل تريد المتابعة؟')) return;
       const { error } = await sb.rpc('delete_purchase_order', { p_order_id: id });
       if (error) { alert('تعذر حذف الطلبية: ' + orderErrorMessage(error)); return; }
       await loadOrders();
