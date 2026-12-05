@@ -8,19 +8,26 @@
 <link rel="stylesheet" href="style.css">
 <style>
 .best-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0}
-.best-toolbar input{flex:1;min-width:190px;margin:0;height:42px}
+.best-toolbar input[type=search]{flex:1;min-width:190px;margin:0;height:42px}
 .best-toolbar select{width:auto;min-width:150px;margin:0;height:42px}
-.best-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.custom-range{display:flex;align-items:end;gap:9px;flex-wrap:wrap;padding:12px;background:var(--bg);border:1px solid var(--border);border-radius:10px;margin:0 0 14px}
+.custom-range[hidden]{display:none}.custom-range label{min-width:150px;flex:1}.custom-range input{height:40px;margin:5px 0 0}.custom-range button{height:40px;padding:8px 16px}
+.best-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
 .best-summary .summary-card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:13px 15px}
 .best-summary .summary-label{font-size:11px;color:var(--text-muted);margin-bottom:4px}
 .best-summary .summary-value{font-size:20px;font-weight:800;color:var(--primary-dark)}
+.best-chart-card{border:1px solid var(--border);border-radius:12px;padding:15px;margin:14px 0 18px;background:var(--surface)}
+.best-chart-title{font-size:14px;font-weight:800;margin:0 0 12px;color:var(--text)}
+.best-chart{display:grid;gap:10px}.best-chart-row{display:grid;grid-template-columns:minmax(90px,1fr) minmax(80px,2fr) auto;align-items:center;gap:10px;min-height:28px}
+.best-chart-name{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.best-chart-track{height:12px;border-radius:99px;background:var(--bg);overflow:hidden}.best-chart-bar{height:100%;border-radius:99px;background:linear-gradient(90deg,#26b5a5,#0d9488);min-width:0}.best-chart-value{font-size:12px;font-weight:800;color:var(--primary-dark);white-space:nowrap}
 .best-table{width:100%;min-width:560px;border-collapse:collapse;table-layout:auto}
 .best-table td,.best-table th{padding:11px 8px}
 .best-table .rank{width:55px;text-align:center;font-weight:800;color:var(--primary-dark)}
 .best-product{font-weight:750}.best-en{display:block;font-size:11px;color:var(--text-muted);font-weight:400;margin-top:3px}
 .best-quantity{font-weight:800;white-space:nowrap}.best-revenue{font-weight:750;white-space:nowrap;color:var(--primary-dark)}
+.best-unknown{display:block;font-size:10px;color:var(--warning);font-weight:500;margin-top:3px;white-space:normal}
 .best-footnote{font-size:12px;color:var(--text-muted);line-height:1.8;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:11px;margin-top:14px}
-@media(max-width:600px){.best-summary{grid-template-columns:1fr 1fr}.best-toolbar input{min-width:100%}.best-toolbar select{flex:1}}
+@media(max-width:700px){.best-summary{grid-template-columns:1fr 1fr}.best-toolbar input[type=search]{min-width:100%}.best-toolbar select{flex:1}.best-chart-row{grid-template-columns:minmax(75px,1fr) minmax(45px,1.4fr) auto;gap:7px}.best-chart-name,.best-chart-value{font-size:11px}}
 </style>
 </head>
 <body class="has-sidebar">
@@ -31,17 +38,22 @@
 <div id="sidebarOverlay" class="sidebar-overlay"></div>
 <div class="main-content"><div class="card">
   <h2>🏆 المنتجات الأكثر مبيعًا</h2>
-  <p style="font-size:13px;color:var(--text-muted);line-height:1.7">ترتيب المنتجات حسب الكمية المباعة من الفواتير خلال الفترة المحددة.</p>
+  <p style="font-size:13px;color:var(--text-muted);line-height:1.7">ترتيب المنتجات حسب عدد العلب المباعة أو مكافئها خلال الفترة المحددة.</p>
   <div class="best-toolbar">
     <input id="searchBox" type="search" placeholder="ابحث باسم المنتج..." aria-label="ابحث باسم المنتج">
     <select id="rangeSelect" aria-label="الفترة الزمنية">
-      <option value="today">اليوم</option><option value="week">آخر 7 أيام</option><option value="month" selected>الشهر الحالي</option><option value="all">كل الوقت</option>
+      <option value="today">اليوم</option><option value="week">آخر 7 أيام</option><option value="month" selected>الشهر الحالي</option><option value="all">كل الوقت</option><option value="custom">فترة بتاريخ أختاره</option>
     </select>
     <button id="refreshBtn" type="button">تحديث</button>
   </div>
-  <div class="best-summary" id="summary"><div class="summary-card"><div class="summary-label">المنتجات المباعة</div><div class="summary-value">—</div></div><div class="summary-card"><div class="summary-label">بنود البيع بالفواتير</div><div class="summary-value">—</div></div><div class="summary-card"><div class="summary-label">قيمة البيع</div><div class="summary-value">—</div></div></div>
+  <div class="custom-range" id="customRange" hidden>
+    <label>من تاريخ<input id="dateFrom" type="date"></label>
+    <label>إلى تاريخ<input id="dateTo" type="date"></label>
+    <button id="applyDates" type="button">عرض الفترة</button>
+  </div>
+  <div class="best-summary" id="summary"><div class="summary-card"><div class="summary-label">المنتجات المباعة</div><div class="summary-value">—</div></div><div class="summary-card"><div class="summary-label">مكافئ العلب</div><div class="summary-value">—</div></div><div class="summary-card"><div class="summary-label">بنود البيع</div><div class="summary-value">—</div></div><div class="summary-card"><div class="summary-label">قيمة البيع</div><div class="summary-value">—</div></div></div>
   <div id="reportWrap"><p class="loading">جاري تحميل المبيعات...</p></div>
-  <p class="best-footnote">تُحوّل الكميات إلى وحدة المنتج الصغرى (مثل القرص أو القطعة) عند توفر بيانات العبوة، حتى تكون مقارنة العلب والشرائط عادلة. إذا كان المنتج محذوفًا أو بياناته غير متاحة، تُعرض الكمية بوحدة البيع الأصلية المسجلة. قيمة البيع مأخوذة من بنود الفواتير بعد الخصم، ويتحدّث التقرير عند تعديل الفاتورة لأنه مرتبط بسجلات المبيعات.</p>
+  <p class="best-footnote">الكمية المعروضة هي عدد العلب أو مكافئها: إذا بيع المنتج بالشريط أو بالقطعة، تُحوّل الكمية إلى علب باستخدام إعدادات عبوة المنتج. إذا كانت بيانات العبوة غير متاحة لصنف قديم، سيظهر تنبيه بدل عرض تحويل غير دقيق. قيمة البيع مأخوذة من بنود الفواتير بعد الخصم.</p>
 </div></div>
 <script src="config.js"></script>
 <script>
@@ -49,52 +61,83 @@
   const PAGE_SIZE = 1000;
   let rows = [];
   let loadSequence = 0;
+  let appliedCustomRange = null;
   const numberFormat = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 });
   const moneyFormat = new Intl.NumberFormat('ar-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const esc = value => { const node = document.createElement('span'); node.textContent = value == null ? '' : String(value); return node.innerHTML; };
-  const todayCairoParts = date => {
+  const cairoParts = date => {
     const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(date);
     return Object.fromEntries(parts.filter(p => p.type !== 'literal').map(p => [p.type, Number(p.value)]));
   };
-  function rangeStart(value) {
-    if (value === 'all') return null;
-    const now = new Date();
-    const p = todayCairoParts(now);
-    const utcAtNowWallClock = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
-    const offsetMs = utcAtNowWallClock - Math.floor(now.getTime() / 1000) * 1000;
-    const day = new Date(Date.UTC(p.year, p.month - 1, p.day));
-    if (value === 'week') day.setUTCDate(day.getUTCDate() - 6);
-    if (value === 'month') day.setUTCDate(1);
-    return new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()) - offsetMs).toISOString();
+  function dateStringFromParts(parts) { return parts.year + '-' + String(parts.month).padStart(2, '0') + '-' + String(parts.day).padStart(2, '0'); }
+  function shiftDate(dateString, days) {
+    const [year, month, day] = dateString.split('-').map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.getUTCFullYear() + '-' + String(date.getUTCMonth() + 1).padStart(2, '0') + '-' + String(date.getUTCDate()).padStart(2, '0');
   }
-  function quantityInSmallestUnit(sale, product) {
+  function cairoOffsetAt(instantMs) {
+    const parts = cairoParts(new Date(instantMs));
+    return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second) - Math.floor(instantMs / 1000) * 1000;
+  }
+  function cairoMidnightIso(dateString) {
+    const [year, month, day] = dateString.split('-').map(Number);
+    const wallMidnightUtc = Date.UTC(year, month - 1, day);
+    let instantMs = wallMidnightUtc - 2 * 60 * 60 * 1000;
+    for (let i = 0; i < 3; i++) instantMs = wallMidnightUtc - cairoOffsetAt(instantMs);
+    return new Date(instantMs).toISOString();
+  }
+  function getDateBounds() {
+    const range = document.getElementById('rangeSelect').value;
+    if (range === 'all') return { start: null, end: null };
+    if (range === 'custom') {
+      if (!appliedCustomRange) return { error: 'اختر تاريخ البداية والنهاية ثم اضغط «عرض الفترة».' };
+      return { start: cairoMidnightIso(appliedCustomRange.from), end: cairoMidnightIso(shiftDate(appliedCustomRange.to, 1)) };
+    }
+    const today = dateStringFromParts(cairoParts(new Date()));
+    let startDate = today;
+    if (range === 'week') startDate = shiftDate(today, -6);
+    if (range === 'month') startDate = today.slice(0, 7) + '-01';
+    return { start: cairoMidnightIso(startDate), end: cairoMidnightIso(shiftDate(today, 1)) };
+  }
+  function quantityInBoxes(sale, product) {
     const qty = Number(sale.quantity) || 0;
-    if (!product) return { quantity: qty, unit: sale.unit_sold || 'وحدة' };
+    if (!product) return sale.unit_sold === 'box' ? { quantity: qty, unknown: false } : { quantity: null, unknown: true };
     const mediumToSmall = Number(product.unit_medium_to_small) || 1;
     const largeToMedium = Number(product.unit_large_to_medium) || 1;
-    if (sale.unit_sold === product.unit_large) return { quantity: qty * mediumToSmall * largeToMedium, unit: product.unit_small || sale.unit_sold || 'وحدة' };
-    if (sale.unit_sold === product.unit_medium) return { quantity: qty * mediumToSmall, unit: product.unit_small || sale.unit_sold || 'وحدة' };
-    return { quantity: qty, unit: product.unit_small || sale.unit_sold || 'وحدة' };
+    if (product.unit_large) {
+      if (sale.unit_sold === product.unit_large) return { quantity: qty, unknown: false };
+      if (sale.unit_sold === product.unit_medium) return { quantity: qty / largeToMedium, unknown: false };
+      if (sale.unit_sold === product.unit_small) return { quantity: qty / (largeToMedium * mediumToSmall), unknown: false };
+      return sale.unit_sold === 'box' ? { quantity: qty, unknown: false } : { quantity: null, unknown: true };
+    }
+    // في المنتجات ذات مستويي تغليف، الوحدة المتوسطة هي العلبة حسب بنية المخزون.
+    if (sale.unit_sold === product.unit_medium || sale.unit_sold === 'box') return { quantity: qty, unknown: false };
+    if (sale.unit_sold === product.unit_small) return { quantity: qty / mediumToSmall, unknown: false };
+    return { quantity: null, unknown: true };
   }
   function aggregate(sales) {
     const products = new Map();
     let totalRevenue = 0;
+    let totalBoxes = 0;
+    let unknownConversions = 0;
     for (const sale of sales) {
-      const product = sale.products || null;
+      const product = Array.isArray(sale.products) ? sale.products[0] : sale.products;
       const name = product?.name || sale.product_name_snapshot || 'منتج محذوف';
       const identity = sale.product_id || ('name:' + name.trim().toLocaleLowerCase());
-      const converted = quantityInSmallestUnit(sale, product);
+      const converted = quantityInBoxes(sale, product);
       let item = products.get(identity);
       if (!item) {
-        item = { name, nameEn: product?.name_en || '', quantity: 0, unit: converted.unit, revenue: 0, lines: 0 };
+        item = { name, nameEn: product?.name_en || '', quantity: 0, unknownLines: 0, revenue: 0, lines: 0 };
         products.set(identity, item);
       }
-      item.quantity += converted.quantity;
+      if (converted.unknown) { item.unknownLines += 1; unknownConversions += 1; }
+      else { item.quantity += converted.quantity; totalBoxes += converted.quantity; }
       item.revenue += Number(sale.sale_price) || 0;
       item.lines += 1;
       totalRevenue += Number(sale.sale_price) || 0;
     }
-    return { products: [...products.values()].sort((a, b) => b.quantity - a.quantity || b.revenue - a.revenue), totalRevenue, totalLines: sales.length };
+    return { products: [...products.values()].sort((a, b) => b.quantity - a.quantity || b.revenue - a.revenue), totalRevenue, totalBoxes, totalLines: sales.length, unknownConversions };
   }
   function draw() {
     const q = document.getElementById('searchBox').value.trim().toLocaleLowerCase();
@@ -102,26 +145,38 @@
     const summary = aggregate(window._bestSellerSales || []);
     document.getElementById('summary').innerHTML =
       '<div class="summary-card"><div class="summary-label">المنتجات المباعة</div><div class="summary-value">' + numberFormat.format(summary.products.length) + '</div></div>' +
-      '<div class="summary-card"><div class="summary-label">بنود البيع بالفواتير</div><div class="summary-value">' + numberFormat.format(summary.totalLines) + '</div></div>' +
+      '<div class="summary-card"><div class="summary-label">مكافئ العلب</div><div class="summary-value">' + numberFormat.format(summary.totalBoxes) + '</div></div>' +
+      '<div class="summary-card"><div class="summary-label">بنود البيع</div><div class="summary-value">' + numberFormat.format(summary.totalLines) + '</div></div>' +
       '<div class="summary-card"><div class="summary-label">قيمة البيع</div><div class="summary-value">' + moneyFormat.format(summary.totalRevenue) + ' ج.م</div></div>';
     const wrap = document.getElementById('reportWrap');
     if (!filtered.length) { wrap.innerHTML = '<p class="empty-ok">لا توجد منتجات مباعة مطابقة للفترة أو البحث.</p>'; return; }
+    const chartItems = filtered.filter(item => item.quantity > 0).slice(0, 10);
+    const maxQty = chartItems.length ? chartItems[0].quantity : 0;
+    const chart = chartItems.length ? '<div class="best-chart-card"><h3 class="best-chart-title">مخطط أكثر 10 منتجات مبيعًا (بالعلبة)</h3><div class="best-chart" role="img" aria-label="مخطط أعمدة لكميات أكثر عشرة منتجات مبيعًا"><div>' + chartItems.map(item => {
+      const percent = maxQty ? Math.max(2, item.quantity / maxQty * 100) : 0;
+      return '<div class="best-chart-row"><span class="best-chart-name" title="' + esc(item.name) + '">' + esc(item.name) + '</span><div class="best-chart-track"><div class="best-chart-bar" style="width:' + percent.toFixed(2) + '%"></div></div><span class="best-chart-value">' + numberFormat.format(item.quantity) + ' علبة</span></div>';
+    }).join('') + '</div></div></div>' : '';
     const visible = filtered.slice(0, 50);
-    wrap.innerHTML = '<div style="overflow-x:auto"><table class="best-table"><thead><tr><th class="rank">الترتيب</th><th>المنتج</th><th>الكمية المباعة*</th><th>عدد بنود البيع</th><th>قيمة البيع</th></tr></thead><tbody>' + visible.map((item, index) =>
-      '<tr><td class="rank">' + (index + 1) + '</td><td><span class="best-product">' + esc(item.name) + '</span>' + (item.nameEn ? '<span class="best-en">' + esc(item.nameEn) + '</span>' : '') + '</td><td class="best-quantity">' + numberFormat.format(item.quantity) + ' ' + esc(item.unit) + '</td><td>' + numberFormat.format(item.lines) + '</td><td class="best-revenue">' + moneyFormat.format(item.revenue) + ' ج.م</td></tr>'
-    ).join('') + '</tbody></table></div>' + (filtered.length > 50 ? '<p style="font-size:12px;color:var(--text-muted);margin-top:8px">يعرض أول 50 منتجًا؛ استخدم البحث لتحديد منتج.</p>' : '');
+    const table = '<div style="overflow-x:auto"><table class="best-table"><thead><tr><th class="rank">الترتيب</th><th>المنتج</th><th>الكمية المباعة</th><th>عدد بنود البيع</th><th>قيمة البيع</th></tr></thead><tbody>' + visible.map((item, index) => {
+      const quantity = item.unknownLines && item.quantity === 0 ? 'غير متاح' : numberFormat.format(item.quantity) + ' علبة';
+      const unknown = item.unknownLines ? '<span class="best-unknown">تعذر تحويل ' + numberFormat.format(item.unknownLines) + ' بند إلى علب لغياب بيانات العبوة</span>' : '';
+      return '<tr><td class="rank">' + (index + 1) + '</td><td><span class="best-product">' + esc(item.name) + '</span>' + (item.nameEn ? '<span class="best-en">' + esc(item.nameEn) + '</span>' : '') + '</td><td class="best-quantity">' + quantity + unknown + '</td><td>' + numberFormat.format(item.lines) + '</td><td class="best-revenue">' + moneyFormat.format(item.revenue) + ' ج.م</td></tr>';
+    }).join('') + '</tbody></table></div>' + (filtered.length > 50 ? '<p style="font-size:12px;color:var(--text-muted);margin-top:8px">يعرض أول 50 منتجًا؛ استخدم البحث لتحديد منتج.</p>' : '');
+    wrap.innerHTML = chart + table;
   }
   async function loadReport() {
     const sequence = ++loadSequence;
     const wrap = document.getElementById('reportWrap');
+    const bounds = getDateBounds();
+    if (bounds.error) { wrap.innerHTML = '<p class="msg">' + esc(bounds.error) + '</p>'; return; }
     wrap.innerHTML = '<p class="loading">جاري تحميل بيانات الفواتير...</p>';
-    const start = rangeStart(document.getElementById('rangeSelect').value);
     const allSales = [];
     let from = 0;
     try {
       while (true) {
         let query = sb.from('sales').select('quantity, unit_sold, sale_price, created_at, product_id, product_name_snapshot, products(name, name_en, unit_small, unit_medium, unit_large, unit_medium_to_small, unit_large_to_medium)').order('created_at', { ascending: false }).range(from, from + PAGE_SIZE - 1);
-        if (start) query = query.gte('created_at', start);
+        if (bounds.start) query = query.gte('created_at', bounds.start);
+        if (bounds.end) query = query.lt('created_at', bounds.end);
         const { data, error } = await query;
         if (error) throw error;
         const batch = data || [];
@@ -131,15 +186,28 @@
       }
       if (sequence !== loadSequence) return;
       window._bestSellerSales = allSales;
-      const result = aggregate(allSales);
-      rows = result.products;
+      rows = aggregate(allSales).products;
       draw();
     } catch (error) {
       if (sequence !== loadSequence) return;
       wrap.innerHTML = '<p class="msg error">تعذّر تحميل بيانات الفواتير: ' + esc(error.message || 'خطأ غير معروف') + '</p>';
     }
   }
-  document.getElementById('rangeSelect').addEventListener('change', loadReport);
+  const rangeSelect = document.getElementById('rangeSelect');
+  const customRangeBox = document.getElementById('customRange');
+  rangeSelect.addEventListener('change', () => {
+    const isCustom = rangeSelect.value === 'custom';
+    customRangeBox.hidden = !isCustom;
+    if (!isCustom) { appliedCustomRange = null; loadReport(); }
+  });
+  document.getElementById('applyDates').addEventListener('click', () => {
+    const from = document.getElementById('dateFrom').value;
+    const to = document.getElementById('dateTo').value;
+    if (!from || !to) { document.getElementById('reportWrap').innerHTML = '<p class="msg error">اختار تاريخ البداية وتاريخ النهاية.</p>'; return; }
+    if (from > to) { document.getElementById('reportWrap').innerHTML = '<p class="msg error">تاريخ البداية يجب ألا يكون بعد تاريخ النهاية.</p>'; return; }
+    appliedCustomRange = { from, to };
+    loadReport();
+  });
   document.getElementById('refreshBtn').addEventListener('click', loadReport);
   document.getElementById('searchBox').addEventListener('input', draw);
   document.getElementById('logoutBtn').addEventListener('click', async () => { await sb.auth.signOut(); location.href = 'index.html'; });
