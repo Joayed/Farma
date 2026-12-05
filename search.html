@@ -108,9 +108,18 @@
     return v === '' || /^-+$/.test(v) || /^n\/?a$/i.test(v) || v === '.' || v === '،';
   }
 
-  // مطابقة مرنة: بتشيل المسافات وبتقارن، عشان "بيتا ديرم" يطابق "بيتاديرم"
+  // تطبيع مرن للعربي والإنجليزي: يتجاهل التشكيل والمسافات والفروقات الشائعة.
   function normalizeForSearch(s) {
-    return (s || '').toString().toLowerCase().replace(/\s+/g, '');
+    return (s || '').toString().toLowerCase()
+      .normalize('NFKD')
+      .replace(/[\u064B-\u065F\u0670]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .replace(/ؤ/g, 'و')
+      .replace(/ئ/g, 'ي')
+      .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660))
+      .replace(/[\s\-_./،,]+/g, '');
   }
 
   function fuzzyIncludes(haystack, term) {
@@ -118,12 +127,9 @@
     const normHay = normalizeForSearch(haystack);
     const normTerm = normalizeForSearch(term);
     if (normHay.includes(normTerm)) return true;
-    // لو مطابقة المسافات فشلت، جرّب مطابقة كل كلمة لوحدها (بأي ترتيب)
-    const words = term.trim().split(/\s+/).filter(Boolean);
-    if (words.length > 1) {
-      return words.every(w => normalizeForSearch(haystack).includes(normalizeForSearch(w)));
-    }
-    return false;
+    // الكلمات المفتاحية تعمل بأي ترتيب، وكل كلمة يمكن أن تكون جزءًا من الاسم.
+    return term.trim().split(/\s+/).filter(Boolean)
+      .every(word => normHay.includes(normalizeForSearch(word)));
   }
 
   async function loadFilters() {
@@ -165,7 +171,7 @@
     while (true) {
       const { data, error } = await sb
         .from('products')
-        .select('id, name, name_en, shape, drug_type, classification, active_ingredient, concentration, retail_allowed, qr_code, default_sale_price, min_stock_threshold, unit_large, unit_large_to_medium, unit_medium_to_small, unit_small, other_note, inventory(quantity_smallest_unit)')
+        .select('id, name, name_en, shape, drug_type, classification, supplier, active_ingredient, concentration, retail_allowed, qr_code, default_sale_price, min_stock_threshold, unit_large, unit_large_to_medium, unit_medium_to_small, unit_small, other_note, inventory(quantity_smallest_unit)')
         .order('name_en')
         .range(from, from + PAGE_SIZE - 1);
       if (error) {
@@ -236,7 +242,7 @@
       const isUnavailable = qty <= 0;
 
       if (term) {
-        const hay = (p.name || '') + ' ' + (p.name_en || '') + ' ' + (p.active_ingredient || '');
+        const hay = [p.name, p.name_en, p.active_ingredient, p.concentration, p.drug_type, p.classification, p.supplier, p.qr_code, ...(p.barcodes || [])].filter(Boolean).join(' ');
         if (!fuzzyIncludes(hay, term)) return false;
       }
       if (availFilters.length) {
