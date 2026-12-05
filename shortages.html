@@ -63,7 +63,9 @@
 
   const UNIT_LABELS = {
     box: 'علبة', strip: 'شريط', piece: 'قطعة',
-    ampoule: 'أمبولة', sachet: 'كيس', other: 'أخرى'
+    ampoule: 'أمبولة', sachet: 'كيس', vial: 'فيال', syringe: 'سرنجة',
+    suppository: 'لبوس', bottle: 'زجاجة', tube: 'أنبوبة', dropper: 'قطّارة',
+    pack: 'عبوة', other: 'أخرى'
   };
 
   let currentUserId = null;
@@ -181,7 +183,7 @@
     }
 
     const ids = data.map(s => s.product_id);
-    const { data: unitsData } = await sb.from('products').select('id, name, name_en, supplier, active_ingredient, concentration, drug_type, classification, qr_code, unit_large, unit_large_to_medium, unit_medium, unit_medium_to_small, unit_small, other_note').in('id', ids);
+    const { data: unitsData } = await sb.from('products').select('id, name, name_en, supplier, active_ingredient, concentration, drug_type, classification, qr_code, retail_allowed, sale_allowed_units, unit_large, unit_large_to_medium, unit_medium, unit_medium_to_small, unit_small, other_note').in('id', ids);
     const { data: recentSales } = await sb.from('sales').select('product_id, created_at').in('product_id', ids).order('created_at', { ascending: false }).limit(5000);
     const latestSaleDates = {};
     (recentSales || []).forEach(sale => { if (!latestSaleDates[sale.product_id]) latestSaleDates[sale.product_id] = sale.created_at; });
@@ -233,6 +235,34 @@
       .every(word => haystack.includes(normalizeShortageSearch(word)));
   }
   function unitLabel(product, level) { const key = product && product['unit_' + level]; if (!key) return ''; return key === 'other' ? (product.other_note || 'أخرى') : (UNIT_LABELS[key] || key); }
+  function formatUnitCount(count, label) {
+    const n = Math.floor(Number(count) || 0);
+    const forms = {
+      'علبة': { one: 'علبة', two: 'علبتان', few: 'علب', many: 'علبة' },
+      'شريط': { one: 'شريط', two: 'شريطان', few: 'شرائط', many: 'شريط' },
+      'قطعة': { one: 'قطعة', two: 'قطعتان', few: 'قطع', many: 'قطعة' },
+      'أمبولة': { one: 'أمبولة', two: 'أمبولتان', few: 'أمبولات', many: 'أمبولة' },
+      'كيس': { one: 'كيس', two: 'كيسان', few: 'أكياس', many: 'كيس' },
+      'فيال': { one: 'فيال', two: 'فيالان', few: 'فيالات', many: 'فيال' },
+      'سرنجة': { one: 'سرنجة', two: 'سرنجتان', few: 'سرنجات', many: 'سرنجة' },
+      'لبوس': { one: 'لبوس', two: 'لبوستان', few: 'لبوسات', many: 'لبوس' },
+      'زجاجة': { one: 'زجاجة', two: 'زجاجتان', few: 'زجاجات', many: 'زجاجة' },
+      'أنبوبة': { one: 'أنبوبة', two: 'أنبوبتان', few: 'أنابيب', many: 'أنبوبة' },
+      'قطّارة': { one: 'قطّارة', two: 'قطّارتان', few: 'قطّارات', many: 'قطّارة' },
+      'عبوة': { one: 'عبوة', two: 'عبوتان', few: 'عبوات', many: 'عبوة' }
+    }[label];
+    if (!forms) return n.toLocaleString('ar-EG') + ' ' + (label || 'وحدة');
+    if (n === 1) return forms.one;
+    if (n === 2) return forms.two;
+    return n.toLocaleString('ar-EG') + ' ' + (n >= 3 && n <= 10 ? forms.few : forms.many);
+  }
+  function allowedDisplayLevels(product) {
+    if (product && product.retail_allowed === false && product.unit_medium) return ['medium'];
+    const allowed = product && Array.isArray(product.sale_allowed_units) && product.sale_allowed_units.length
+      ? product.sale_allowed_units
+      : ['small', 'medium', 'large'];
+    return allowed;
+  }
   function totalSmallPerBox(product) {
     const mediumToSmall = Number(product && product.unit_medium_to_small) || 1;
     const largeToMedium = Number(product && product.unit_large_to_medium) || 1;
@@ -240,13 +270,37 @@
   }
   function formatDynamicQuantity(product, quantity) {
     let qty = Math.max(0, Number(quantity) || 0);
-    const med = Number(product && product.unit_medium_to_small) || 1;
-    const large = Number(product && product.unit_large_to_medium) || 1;
-    const parts = [], largeSmall = med * large;
-    if (product && product.unit_large && largeSmall > 1) { const n = Math.floor(qty / largeSmall); if (n) parts.push(n + ' ' + unitLabel(product, 'large')); qty %= largeSmall; }
-    if (product && product.unit_medium && med > 1) { const n = Math.floor(qty / med); if (n) parts.push(n + ' ' + unitLabel(product, 'medium')); qty %= med; }
-    if (qty > 0 || !parts.length) parts.push(qty + ' ' + unitLabel(product, 'small'));
-    return parts.filter(Boolean).join(' + ');
+    if (!product) return formatUnitCount(qty, 'وحدة مخزون');
+    // الأصناف غير القابلة للتجزئة يُخزَّن رصيدها بوحدة العلبة داخليًا.
+    if (product.retail_allowed === false && product.unit_medium) return formatUnitCount(qty, unitLabel(product, 'medium'));
+    const mediumToSmall = Number(product.unit_medium_to_small) || 1;
+    const largeToMedium = Number(product.unit_large_to_medium) || 1;
+    const allowed = allowedDisplayLevels(product);
+    const parts = [];
+    const levels = [
+      { level: 'large', ratio: mediumToSmall * largeToMedium },
+      { level: 'medium', ratio: mediumToSmall },
+      { level: 'small', ratio: 1 }
+    ];
+    for (const item of levels) {
+      if (!allowed.includes(item.level) || !product['unit_' + item.level] || item.ratio <= 0) continue;
+      const count = Math.floor((qty + 1e-9) / item.ratio);
+      if (count > 0) {
+        parts.push(formatUnitCount(count, unitLabel(product, item.level)));
+        qty = Math.max(0, qty - count * item.ratio);
+      }
+    }
+    if (qty > 1e-9) {
+      const smallLabel = unitLabel(product, 'small') || 'وحدة صغيرة';
+      parts.push(allowed.includes('small')
+        ? formatUnitCount(qty, smallLabel)
+        : formatUnitCount(qty, smallLabel) + ' (غير مسموح ببيعها منفردة)');
+    }
+    if (!parts.length) {
+      const smallestAllowed = ['large', 'medium', 'small'].find(level => allowed.includes(level) && product['unit_' + level]);
+      return '0 ' + (smallestAllowed ? unitLabel(product, smallestAllowed) : 'وحدة');
+    }
+    return parts.join(' + ');
   }
   function formatMinimumBoxes(product, boxes) {
     return (Number(boxes) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
