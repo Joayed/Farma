@@ -227,10 +227,8 @@
     if (qty > 0 || !parts.length) parts.push(qty + ' ' + unitLabel(product, 'small'));
     return parts.filter(Boolean).join(' + ');
   }
-  function formatMinimumBoxes(product, smallestUnits) {
-    const perBox = totalSmallPerBox(product);
-    const boxes = perBox > 0 ? (Number(smallestUnits) || 0) / perBox : 0;
-    return boxes.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  function formatMinimumBoxes(product, boxes) {
+    return (Number(boxes) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
   }
   function renderLowStock() {
     const wrap = document.getElementById('lowStockWrap');
@@ -250,9 +248,9 @@
     for (const s of rows) {
       const product = lowStockUnitsMap[s.product_id] || {};
       const currentSmallestUnits = Number(s.quantity_smallest_unit) || 0;
-      const minimumSmallestUnits = Number(s.min_stock_threshold) || 0;
+      const minimumBoxes = Number(s.min_stock_threshold) || 0;
       const zero = currentSmallestUnits <= 0;
-      html += '<tr><td>' + escapeHtml(s.name) + '</td><td class="' + (zero ? 'critical' : 'warning') + '">' + escapeHtml(formatDynamicQuantity(product, currentSmallestUnits)) + (zero ? ' (خلص!)' : '') + '</td><td>' + escapeHtml(formatMinimumBoxes(product, minimumSmallestUnits)) + '</td><td><input type="number" min="1" step="1" class="qty-input" id="qty_' + s.product_id + '" placeholder="عدد العلب" ' + (shortageOrderMode ? '' : 'disabled') + '></td></tr>';
+      html += '<tr><td>' + escapeHtml(s.name) + '</td><td class="' + (zero ? 'critical' : 'warning') + '">' + escapeHtml(formatDynamicQuantity(product, currentSmallestUnits)) + (zero ? ' (خلص!)' : '') + '</td><td>' + escapeHtml(formatMinimumBoxes(product, minimumBoxes)) + ' علبة</td><td><input type="number" min="1" step="1" class="qty-input" id="qty_' + s.product_id + '" placeholder="عدد العلب" ' + (shortageOrderMode ? '' : 'disabled') + '></td></tr>';
     }
     wrap.innerHTML = html + '</tbody></table>';
   }

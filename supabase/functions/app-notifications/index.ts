@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
     supabase.from("profiles").select("id, full_name").eq("role", "admin").limit(100),
     supabase.from("attendance_requests").select("id, employee_id, request_type, start_date, created_at, profiles:employee_id(full_name)").eq("status", "pending").order("created_at", { ascending: false }).limit(500),
     supabase.from("attendance_requests").select("id, employee_id, request_type, start_date, status, updated_at").in("status", ["approved", "rejected"]).order("updated_at", { ascending: false }).limit(500),
-    supabase.from("inventory").select("product_id, quantity_smallest_unit, products:product_id(id, name, min_stock_threshold)").limit(2000),
+    supabase.from("inventory").select("product_id, quantity_smallest_unit, products:product_id(id, name, min_stock_threshold, unit_large, unit_large_to_medium, unit_medium_to_small)").limit(2000),
     supabase.from("products").select("id, name, expiry_date").not("expiry_date", "is", null).gte("expiry_date", today).lte("expiry_date", expiryLimit).limit(2000),
   ]);
   const queryError = adminError || pendingError || decidedError || stockError || expiryError;
@@ -69,7 +69,11 @@ Deno.serve(async (req) => {
 
   for (const row of stockRows || []) {
     const product = row.products; if (!product) continue;
-    const quantity = Number(row.quantity_smallest_unit || 0); const threshold = Number(product.min_stock_threshold || 0);
+    const quantity = Number(row.quantity_smallest_unit || 0);
+    const perBox = product.unit_large
+      ? (Number(product.unit_large_to_medium) || 1) * (Number(product.unit_medium_to_small) || 1)
+      : (Number(product.unit_medium_to_small) || 1);
+    const threshold = Number(product.min_stock_threshold || 0) * perBox;
     if (quantity <= 0) addForAdmins({ type: "stock_out", title: "صنف نفد من المخزون", body: `الصنف ${product.name} انتهى من المخزون.`, link: `/inventory.html?notification=stock-${product.id}`, entity_id: product.id, dedupe_key: `stock_out_${product.id}_${today}` });
     else if (threshold > 0 && quantity <= threshold) addForAdmins({ type: "stock_low", title: "صنف أوشك على النفاذ", body: `الصنف ${product.name} وصل إلى ${quantity} وحدة، أقل من الحد الأدنى.`, link: `/inventory.html?notification=stock-${product.id}`, entity_id: product.id, dedupe_key: `stock_low_${product.id}_${today}` });
   }

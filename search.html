@@ -165,7 +165,7 @@
     while (true) {
       const { data, error } = await sb
         .from('products')
-        .select('id, name, name_en, shape, drug_type, classification, active_ingredient, concentration, retail_allowed, qr_code, default_sale_price, min_stock_threshold, unit_large_to_medium, unit_medium_to_small, unit_small, other_note, inventory(quantity_smallest_unit)')
+        .select('id, name, name_en, shape, drug_type, classification, active_ingredient, concentration, retail_allowed, qr_code, default_sale_price, min_stock_threshold, unit_large, unit_large_to_medium, unit_medium_to_small, unit_small, other_note, inventory(quantity_smallest_unit)')
         .order('name_en')
         .range(from, from + PAGE_SIZE - 1);
       if (error) {
@@ -214,6 +214,12 @@
     const row = Array.isArray(p.inventory) ? p.inventory[0] : p.inventory;
     return row ? row.quantity_smallest_unit : 0;
   }
+  function getThresholdSmallest(p) {
+    const perBox = p.unit_large
+      ? (Number(p.unit_large_to_medium) || 1) * (Number(p.unit_medium_to_small) || 1)
+      : (Number(p.unit_medium_to_small) || 1);
+    return (Number(p.min_stock_threshold) || 0) * perBox;
+  }
 
   function renderResults() {
     const term = document.getElementById('searchInput').value.trim();
@@ -224,7 +230,7 @@
 
     const filtered = allProducts.filter(p => {
       const qty = getQty(p);
-      const threshold = p.min_stock_threshold || 0;
+      const threshold = getThresholdSmallest(p);
       const isAvailable = qty > threshold;
       const isLow = qty > 0 && qty <= threshold;
       const isUnavailable = qty <= 0;
@@ -257,7 +263,7 @@
 
   function renderCard(p) {
     const qty = getQty(p);
-    const threshold = p.min_stock_threshold || 0;
+    const threshold = getThresholdSmallest(p);
     const isAvailable = qty > threshold;
     const isLow = qty > 0 && qty <= threshold;
     const displayName = p.name_en || p.name;
@@ -271,13 +277,13 @@
         s.id !== p.id &&
         !isPlaceholder(s.active_ingredient) &&
         s.active_ingredient.trim().toLowerCase() === p.active_ingredient.trim().toLowerCase()
-      ).sort((a, b) => (getQty(b) > (b.min_stock_threshold||0) ? 1 : 0) - (getQty(a) > (a.min_stock_threshold||0) ? 1 : 0));
+      ).sort((a, b) => (getQty(b) > getThresholdSmallest(b) ? 1 : 0) - (getQty(a) > getThresholdSmallest(a) ? 1 : 0));
 
       if (substitutes.length > 0) {
         substitutesHtml = '<div class="substitutes-box"><div class="substitutes-title">💊 بدائل (نفس المادة الفعالة):</div>' +
           substitutes.slice(0, 5).map(s => {
             const sQty = getQty(s);
-            const sAvail = sQty > (s.min_stock_threshold || 0);
+            const sAvail = sQty > getThresholdSmallest(s);
             return '<div class="sub-item"><span>' + escapeHtml(s.name_en || s.name) +
               (!isPlaceholder(s.concentration) ? ' (' + escapeHtml(s.concentration) + ')' : '') + '</span>' +
               '<span class="' + (sAvail ? 'available' : 'unavailable') + '">' + (sAvail ? 'متوفر' : 'غير متوفر') + '</span></div>';

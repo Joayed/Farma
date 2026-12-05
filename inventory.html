@@ -2522,10 +2522,11 @@ function getAvailabilityState(p) {
   const qty =
     getInvQty(p);
 
-  const threshold =
+  const thresholdBoxes =
     Number(
       p.min_stock_threshold
     ) || 0;
+  const threshold = thresholdBoxes * (totalSmallPerBox(p) || 1);
 
   return {
 
@@ -3699,10 +3700,11 @@ function renderInventoryTable(
     }
 
 
-    const threshold =
+    const thresholdBoxes =
       Number(
         p.min_stock_threshold
       ) || 0;
+    const threshold = thresholdBoxes * (totalSmallPerBox(p) || 1);
 
     const isLow =
       qty <= threshold;
@@ -4119,15 +4121,7 @@ document
           ).value
         ) || 0;
 
-      const perBoxFinestUnits =
-        (
-          field3 *
-          field4
-        ) || 1;
-
-      const minThreshold =
-        minThresholdBoxes *
-        perBoxFinestUnits;
+      const minThreshold = minThresholdBoxes;
 
       const purchasePriceRaw =
         document.getElementById(
@@ -4808,25 +4802,10 @@ window.editProduct =
       p.expiry_date || '';
 
 
-    const existingPerBox =
-      totalSmallPerBox(p) ||
-      1;
-
     document.getElementById(
       'p_min_threshold'
     ).value =
-      Math.round(
-        (
-          (
-            Number(
-              p.min_stock_threshold
-            ) || 0
-          ) /
-          existingPerBox
-        ) *
-        100
-      ) /
-      100;
+      Number(p.min_stock_threshold) || 0;
 
 
     document.getElementById(
