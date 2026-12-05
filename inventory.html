@@ -3076,13 +3076,16 @@ document
 ============================================================ */
 
 function normalizeForSearch(s) {
-
-  return (
-    s || ''
-  )
-    .toString()
-    .toLowerCase()
-    .replace(/\s+/g, '');
+  return (s || '').toString().toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u064B-\u065F\u0670]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\s\-_./،,]+/g, '');
 
 }
 
@@ -3140,7 +3143,11 @@ function fuzzyIncludes(
 }
 function fuzzyIncludesProduct(product, term) {
   if (!term) return true;
-  if (!product._farmaSearchText) product._farmaSearchText = normalizeForSearch((product.name || '') + ' ' + (product.name_en || '') + ' ' + productBarcodes(product).join(' '));
+  if (!product._farmaSearchText) product._farmaSearchText = normalizeForSearch([
+    product.name, product.name_en, product.active_ingredient, product.concentration,
+    product.drug_type, product.classification, product.supplier, product.qr_code,
+    ...productBarcodes(product)
+  ].filter(Boolean).join(' '));
   const normTerm = normalizeForSearch(term);
   if (product._farmaSearchText.includes(normTerm)) return true;
   const words = term.trim().split(/\s+/).filter(Boolean);
