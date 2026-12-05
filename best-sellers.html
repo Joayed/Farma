@@ -12,7 +12,7 @@
 .best-toolbar select{width:auto;min-width:150px;margin:0;height:42px}
 .custom-range{display:flex;align-items:end;gap:9px;flex-wrap:wrap;padding:12px;background:var(--bg);border:1px solid var(--border);border-radius:10px;margin:0 0 14px}
 .custom-range[hidden]{display:none}.custom-range label{min-width:150px;flex:1}.custom-range input{height:40px;margin:5px 0 0}.custom-range button{height:40px;padding:8px 16px}
-.best-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+.best-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
 .best-summary .summary-card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:13px 15px}
 .best-summary .summary-label{font-size:11px;color:var(--text-muted);margin-bottom:4px}
 .best-summary .summary-value{font-size:20px;font-weight:800;color:var(--primary-dark)}
@@ -20,12 +20,12 @@
 .best-chart-title{font-size:14px;font-weight:800;margin:0 0 12px;color:var(--text)}
 .best-chart{display:grid;gap:10px}.best-chart-row{display:grid;grid-template-columns:minmax(90px,1fr) minmax(80px,2fr) auto;align-items:center;gap:10px;min-height:28px}
 .best-chart-name{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.best-chart-track{height:12px;border-radius:99px;background:var(--bg);overflow:hidden}.best-chart-bar{height:100%;border-radius:99px;background:linear-gradient(90deg,#26b5a5,#0d9488);min-width:0}.best-chart-value{font-size:12px;font-weight:800;color:var(--primary-dark);white-space:nowrap}
-.best-table{width:100%;min-width:560px;border-collapse:collapse;table-layout:auto}
+.best-table{width:100%;min-width:950px;border-collapse:collapse;table-layout:auto}
 .best-table td,.best-table th{padding:11px 8px}
 .best-table .rank{width:55px;text-align:center;font-weight:800;color:var(--primary-dark)}
 .best-product{font-weight:750}.best-en{display:block;font-size:11px;color:var(--text-muted);font-weight:400;margin-top:3px}
 .best-quantity{font-weight:800;white-space:nowrap}.best-revenue{font-weight:750;white-space:nowrap;color:var(--primary-dark)}
-.best-unknown{display:block;font-size:10px;color:var(--warning);font-weight:500;margin-top:3px;white-space:normal}
+.best-other-units{font-size:12px;line-height:1.7;color:var(--text-muted);white-space:normal;min-width:110px}
 .best-footnote{font-size:12px;color:var(--text-muted);line-height:1.8;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:11px;margin-top:14px}
 @media(max-width:700px){.best-summary{grid-template-columns:1fr 1fr}.best-toolbar input[type=search]{min-width:100%}.best-toolbar select{flex:1}.best-chart-row{grid-template-columns:minmax(75px,1fr) minmax(45px,1.4fr) auto;gap:7px}.best-chart-name,.best-chart-value{font-size:11px}}
 </style>
@@ -38,7 +38,7 @@
 <div id="sidebarOverlay" class="sidebar-overlay"></div>
 <div class="main-content"><div class="card">
   <h2>🏆 المنتجات الأكثر مبيعًا</h2>
-  <p style="font-size:13px;color:var(--text-muted);line-height:1.7">ترتيب المنتجات حسب عدد العلب المباعة أو مكافئها خلال الفترة المحددة.</p>
+  <p style="font-size:13px;color:var(--text-muted);line-height:1.7">الكميات معروضة كما بيعت فعلًا: علب، شرائط، وقطع/حبات كلٌّ في خانة منفصلة، من غير تحويل أو كسور. ترتيب الأصناف حسب عدد الفواتير التي ظهر فيها الصنف؛ والمخطط حسب قيمة المبيعات.</p>
   <div class="best-toolbar">
     <input id="searchBox" type="search" placeholder="ابحث باسم المنتج..." aria-label="ابحث باسم المنتج">
     <select id="rangeSelect" aria-label="الفترة الزمنية">
@@ -51,9 +51,9 @@
     <label>إلى تاريخ<input id="dateTo" type="date"></label>
     <button id="applyDates" type="button">عرض الفترة</button>
   </div>
-  <div class="best-summary" id="summary"><div class="summary-card"><div class="summary-label">المنتجات المباعة</div><div class="summary-value">—</div></div><div class="summary-card"><div class="summary-label">مكافئ العلب</div><div class="summary-value">—</div></div><div class="summary-card"><div class="summary-label">بنود البيع</div><div class="summary-value">—</div></div><div class="summary-card"><div class="summary-label">قيمة البيع</div><div class="summary-value">—</div></div></div>
+  <div class="best-summary" id="summary"><div class="summary-card"><div class="summary-label">منتجات تم بيعها</div><div class="summary-value">—</div></div><div class="summary-card"><div class="summary-label">عدد الفواتير</div><div class="summary-value">—</div></div><div class="summary-card"><div class="summary-label">إجمالي قيمة المبيعات</div><div class="summary-value">—</div></div></div>
   <div id="reportWrap"><p class="loading">جاري تحميل المبيعات...</p></div>
-  <p class="best-footnote">الكمية المعروضة هي عدد العلب أو مكافئها: إذا بيع المنتج بالشريط أو بالقطعة، تُحوّل الكمية إلى علب باستخدام إعدادات عبوة المنتج. إذا كانت بيانات العبوة غير متاحة لصنف قديم، سيظهر تنبيه بدل عرض تحويل غير دقيق. قيمة البيع مأخوذة من بنود الفواتير بعد الخصم.</p>
+  <p class="best-footnote">العلب والشرائط والقطع/الحبات هي كميات البيع الفعلية لكل وحدة، ولا تُحوّل إلى بعضها؛ لذلك لا تظهر أعداد كسرية. «عدد الفواتير» هو عدد الفواتير التي ظهر فيها بيع، و«الفواتير التي ظهر بها الصنف» توضح عدد الفواتير التي احتوت المنتج. بند الفاتورة يعني سطر صنف واحد داخل الفاتورة، وليس فاتورة كاملة. قيمة البيع هي إجمالي قيمة الصنف بعد الخصم.</p>
 </div></div>
 <script src="config.js"></script>
 <script>
@@ -62,7 +62,7 @@
   let rows = [];
   let loadSequence = 0;
   let appliedCustomRange = null;
-  const numberFormat = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 });
+  const numberFormat = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 0 });
   const moneyFormat = new Intl.NumberFormat('ar-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const esc = value => { const node = document.createElement('span'); node.textContent = value == null ? '' : String(value); return node.innerHTML; };
   const cairoParts = date => {
@@ -100,67 +100,72 @@
     if (range === 'month') startDate = today.slice(0, 7) + '-01';
     return { start: cairoMidnightIso(startDate), end: cairoMidnightIso(shiftDate(today, 1)) };
   }
-  function quantityInBoxes(sale, product) {
-    const qty = Number(sale.quantity) || 0;
-    if (!product) return sale.unit_sold === 'box' ? { quantity: qty, unknown: false } : { quantity: null, unknown: true };
-    const mediumToSmall = Number(product.unit_medium_to_small) || 1;
-    const largeToMedium = Number(product.unit_large_to_medium) || 1;
-    if (product.unit_large) {
-      if (sale.unit_sold === product.unit_large) return { quantity: qty, unknown: false };
-      if (sale.unit_sold === product.unit_medium) return { quantity: qty / largeToMedium, unknown: false };
-      if (sale.unit_sold === product.unit_small) return { quantity: qty / (largeToMedium * mediumToSmall), unknown: false };
-      return sale.unit_sold === 'box' ? { quantity: qty, unknown: false } : { quantity: null, unknown: true };
-    }
-    // في المنتجات ذات مستويي تغليف، الوحدة المتوسطة هي العلبة حسب بنية المخزون.
-    if (sale.unit_sold === product.unit_medium || sale.unit_sold === 'box') return { quantity: qty, unknown: false };
-    if (sale.unit_sold === product.unit_small) return { quantity: qty / mediumToSmall, unknown: false };
-    return { quantity: null, unknown: true };
+  function unitLabel(unit) {
+    const labels = { box: 'علبة', strip: 'شريط', piece: 'قطعة/حبة', ampoule: 'أمبولة', sachet: 'كيس', vial: 'فيال', syringe: 'سرنجة', suppository: 'لبوس', bottle: 'زجاجة', other: 'أخرى' };
+    return labels[unit] || unit || 'وحدة أخرى';
+  }
+  function saleBucket(sale, product) {
+    const unit = sale.unit_sold;
+    if (unit === 'box') return 'boxes';
+    if (unit === 'strip') return 'strips';
+    if (unit === 'piece') return 'pieces';
+    return 'other:' + String(unit || 'unknown');
   }
   function aggregate(sales) {
     const products = new Map();
+    const invoiceKeys = new Set();
     let totalRevenue = 0;
-    let totalBoxes = 0;
-    let unknownConversions = 0;
     for (const sale of sales) {
       const product = Array.isArray(sale.products) ? sale.products[0] : sale.products;
       const name = product?.name || sale.product_name_snapshot || 'منتج محذوف';
       const identity = sale.product_id || ('name:' + name.trim().toLocaleLowerCase());
-      const converted = quantityInBoxes(sale, product);
+      const invoiceKey = sale.sale_group_id ? 'invoice:' + sale.sale_group_id : 'sale:' + sale.id;
+      invoiceKeys.add(invoiceKey);
       let item = products.get(identity);
       if (!item) {
-        item = { name, nameEn: product?.name_en || '', quantity: 0, unknownLines: 0, revenue: 0, lines: 0 };
+        item = { name, nameEn: product?.name_en || '', boxes: 0, strips: 0, pieces: 0, otherUnits: new Map(), otherUnitLabels: new Map(), invoiceKeys: new Set(), revenue: 0 };
         products.set(identity, item);
       }
-      if (converted.unknown) { item.unknownLines += 1; unknownConversions += 1; }
-      else { item.quantity += converted.quantity; totalBoxes += converted.quantity; }
+      const quantity = Number(sale.quantity) || 0;
+      const bucket = saleBucket(sale, product);
+      if (bucket === 'boxes') item.boxes += quantity;
+      else if (bucket === 'strips') item.strips += quantity;
+      else if (bucket === 'pieces') item.pieces += quantity;
+      else {
+        item.otherUnits.set(bucket, (item.otherUnits.get(bucket) || 0) + quantity);
+        item.otherUnitLabels.set(bucket, sale.unit_sold === 'other' && product?.other_note ? product.other_note : unitLabel(sale.unit_sold));
+      }
+      item.invoiceKeys.add(invoiceKey);
       item.revenue += Number(sale.sale_price) || 0;
-      item.lines += 1;
       totalRevenue += Number(sale.sale_price) || 0;
     }
-    return { products: [...products.values()].sort((a, b) => b.quantity - a.quantity || b.revenue - a.revenue), totalRevenue, totalBoxes, totalLines: sales.length, unknownConversions };
+    const list = [...products.values()];
+    return { products: list.sort((a, b) => b.invoiceKeys.size - a.invoiceKeys.size || b.revenue - a.revenue), invoiceCount: invoiceKeys.size, totalRevenue };
   }
+  function whole(value) { return numberFormat.format(Math.round(Number(value) || 0)); }
   function draw() {
     const q = document.getElementById('searchBox').value.trim().toLocaleLowerCase();
     const filtered = rows.filter(item => !q || (item.name + ' ' + item.nameEn).toLocaleLowerCase().includes(q));
     const summary = aggregate(window._bestSellerSales || []);
     document.getElementById('summary').innerHTML =
-      '<div class="summary-card"><div class="summary-label">المنتجات المباعة</div><div class="summary-value">' + numberFormat.format(summary.products.length) + '</div></div>' +
-      '<div class="summary-card"><div class="summary-label">مكافئ العلب</div><div class="summary-value">' + numberFormat.format(summary.totalBoxes) + '</div></div>' +
-      '<div class="summary-card"><div class="summary-label">بنود البيع</div><div class="summary-value">' + numberFormat.format(summary.totalLines) + '</div></div>' +
-      '<div class="summary-card"><div class="summary-label">قيمة البيع</div><div class="summary-value">' + moneyFormat.format(summary.totalRevenue) + ' ج.م</div></div>';
+      '<div class="summary-card"><div class="summary-label">منتجات تم بيعها</div><div class="summary-value">' + numberFormat.format(summary.products.length) + '</div></div>' +
+      '<div class="summary-card"><div class="summary-label">عدد الفواتير</div><div class="summary-value">' + numberFormat.format(summary.invoiceCount) + '</div></div>' +
+      '<div class="summary-card"><div class="summary-label">إجمالي قيمة المبيعات</div><div class="summary-value">' + moneyFormat.format(summary.totalRevenue) + ' ج.م</div></div>';
     const wrap = document.getElementById('reportWrap');
     if (!filtered.length) { wrap.innerHTML = '<p class="empty-ok">لا توجد منتجات مباعة مطابقة للفترة أو البحث.</p>'; return; }
-    const chartItems = filtered.filter(item => item.quantity > 0).slice(0, 10);
-    const maxQty = chartItems.length ? chartItems[0].quantity : 0;
-    const chart = chartItems.length ? '<div class="best-chart-card"><h3 class="best-chart-title">مخطط أكثر 10 منتجات مبيعًا (بالعلبة)</h3><div class="best-chart" role="img" aria-label="مخطط أعمدة لكميات أكثر عشرة منتجات مبيعًا"><div>' + chartItems.map(item => {
-      const percent = maxQty ? Math.max(2, item.quantity / maxQty * 100) : 0;
-      return '<div class="best-chart-row"><span class="best-chart-name" title="' + esc(item.name) + '">' + esc(item.name) + '</span><div class="best-chart-track"><div class="best-chart-bar" style="width:' + percent.toFixed(2) + '%"></div></div><span class="best-chart-value">' + numberFormat.format(item.quantity) + ' علبة</span></div>';
+    const chartItems = [...filtered].sort((a, b) => b.revenue - a.revenue).slice(0, 10);
+    const maxRevenue = chartItems.length ? chartItems[0].revenue : 0;
+    const chart = chartItems.length ? '<div class="best-chart-card"><h3 class="best-chart-title">قيمة المبيعات لأعلى 10 منتجات</h3><div class="best-chart" role="img" aria-label="مخطط لقيمة مبيعات أعلى عشرة منتجات"><div>' + chartItems.map(item => {
+      const percent = maxRevenue ? Math.max(2, item.revenue / maxRevenue * 100) : 0;
+      return '<div class="best-chart-row"><span class="best-chart-name" title="' + esc(item.name) + '">' + esc(item.name) + '</span><div class="best-chart-track"><div class="best-chart-bar" style="width:' + percent.toFixed(2) + '%"></div></div><span class="best-chart-value">' + moneyFormat.format(item.revenue) + ' ج.م</span></div>';
     }).join('') + '</div></div></div>' : '';
     const visible = filtered.slice(0, 50);
-    const table = '<div style="overflow-x:auto"><table class="best-table"><thead><tr><th class="rank">الترتيب</th><th>المنتج</th><th>الكمية المباعة</th><th>عدد بنود البيع</th><th>قيمة البيع</th></tr></thead><tbody>' + visible.map((item, index) => {
-      const quantity = item.unknownLines && item.quantity === 0 ? 'غير متاح' : numberFormat.format(item.quantity) + ' علبة';
-      const unknown = item.unknownLines ? '<span class="best-unknown">تعذر تحويل ' + numberFormat.format(item.unknownLines) + ' بند إلى علب لغياب بيانات العبوة</span>' : '';
-      return '<tr><td class="rank">' + (index + 1) + '</td><td><span class="best-product">' + esc(item.name) + '</span>' + (item.nameEn ? '<span class="best-en">' + esc(item.nameEn) + '</span>' : '') + '</td><td class="best-quantity">' + quantity + unknown + '</td><td>' + numberFormat.format(item.lines) + '</td><td class="best-revenue">' + moneyFormat.format(item.revenue) + ' ج.م</td></tr>';
+    const table = '<div style="overflow-x:auto"><table class="best-table"><thead><tr><th class="rank">الترتيب</th><th>المنتج</th><th>علب</th><th>شرائط</th><th>قطع/حبات</th><th>وحدات أخرى</th><th>الفواتير التي ظهر بها الصنف</th><th>قيمة البيع</th></tr></thead><tbody>' + visible.map((item, index) => {
+      const other = [...item.otherUnits.entries()].map(([key, qty]) => {
+        const unit = key.slice(6);
+        return esc(item.otherUnitLabels.get(key) || unitLabel(unit)) + ': ' + whole(qty);
+      }).join('، ') || '—';
+      return '<tr><td class="rank">' + (index + 1) + '</td><td><span class="best-product">' + esc(item.name) + '</span>' + (item.nameEn ? '<span class="best-en">' + esc(item.nameEn) + '</span>' : '') + '</td><td class="best-quantity">' + whole(item.boxes) + '</td><td class="best-quantity">' + whole(item.strips) + '</td><td class="best-quantity">' + whole(item.pieces) + '</td><td class="best-other-units">' + other + '</td><td>' + numberFormat.format(item.invoiceKeys.size) + '</td><td class="best-revenue">' + moneyFormat.format(item.revenue) + ' ج.م</td></tr>';
     }).join('') + '</tbody></table></div>' + (filtered.length > 50 ? '<p style="font-size:12px;color:var(--text-muted);margin-top:8px">يعرض أول 50 منتجًا؛ استخدم البحث لتحديد منتج.</p>' : '');
     wrap.innerHTML = chart + table;
   }
@@ -174,7 +179,7 @@
     let from = 0;
     try {
       while (true) {
-        let query = sb.from('sales').select('quantity, unit_sold, sale_price, created_at, product_id, product_name_snapshot, products(name, name_en, unit_small, unit_medium, unit_large, unit_medium_to_small, unit_large_to_medium)').order('created_at', { ascending: false }).range(from, from + PAGE_SIZE - 1);
+        let query = sb.from('sales').select('id, sale_group_id, quantity, unit_sold, sale_price, created_at, product_id, product_name_snapshot, products(name, name_en, unit_small, unit_medium, unit_large, other_note)').order('created_at', { ascending: false }).range(from, from + PAGE_SIZE - 1);
         if (bounds.start) query = query.gte('created_at', bounds.start);
         if (bounds.end) query = query.lt('created_at', bounds.end);
         const { data, error } = await query;
