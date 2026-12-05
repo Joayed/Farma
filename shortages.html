@@ -105,10 +105,21 @@
 
   async function loadLowStock() {
     const wrap = document.getElementById('lowStockWrap');
+    async function fetchAllRows(queryFactory) {
+      const rows = [];
+      const pageSize = 1000;
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await queryFactory().range(offset, offset + pageSize - 1);
+        if (error) return { data: null, error };
+        rows.push(...(data || []));
+        if (!data || data.length < pageSize) return { data: rows, error: null };
+      }
+    }
     // الـ view "shortages" بيقارن المخزون بالحد الأدنى تلقائيًا من قاعدة البيانات
-    const { data: viewRows, error } = await sb
+    const { data: viewRows, error } = await fetchAllRows(() => sb
       .from('shortages')
-      .select('product_id, name, quantity_smallest_unit, min_stock_threshold');
+      .select('product_id, name, quantity_smallest_unit, min_stock_threshold')
+      .order('name'));
 
     if (error) {
       wrap.innerHTML = '<p style="color:#f28b82;">تعذّر تحميل النواقص: ' + error.message + '</p>';
@@ -116,11 +127,11 @@
     }
     // احتياطًا، راجع الأصناف التي وصلت لصفر مباشرةً. هذا يعالج أي اختلاف
     // بين الـ view وواجهة العميل، مع إبقاء الطلبات المفتوحة مستبعدة.
-    const { data: zeroInventory } = await sb
+    const { data: zeroInventory } = await fetchAllRows(() => sb
       .from('inventory')
       .select('product_id, quantity_smallest_unit')
       .lte('quantity_smallest_unit', 0)
-      .limit(5000);
+      .order('product_id'));
     const zeroIds = (zeroInventory || []).map(row => row.product_id).filter(Boolean);
     let fallbackRows = [];
     if (zeroIds.length) {
