@@ -142,7 +142,16 @@
     } : product;
     const unitLevels = productUnitLevels(conversionProduct);
     const configuredLevel = unitLevels.find(entry => entry.unit && entry.unit === unit);
-    if (!configuredLevel) return { baseQuantity: 0, unconverted: true, unit };
+    if (!configuredLevel) {
+      const smallLevel = unitLevels.find(entry => entry.level === 'small');
+      const allowedLevels = product?.sale_allowed_units;
+      const currentAndSnapshotMatch = !snapshot || !product?.unit_small || snapshot.unit_small === product.unit_small;
+      // Normalize a legacy generic "piece" only when inventory identifies another allowed small unit (e.g. strip).
+      if (unit === 'piece' && smallLevel?.unit !== 'piece' && Array.isArray(allowedLevels) && allowedLevels.includes('small') && currentAndSnapshotMatch) {
+        return { baseQuantity: (Number(sale.quantity) || 0) * smallLevel.factor, unconverted: false };
+      }
+      return { baseQuantity: 0, unconverted: true, unit };
+    }
     return { baseQuantity: (Number(sale.quantity) || 0) * configuredLevel.factor, unconverted: false };
   }
   function quantityDisplay(item) {
@@ -238,7 +247,7 @@
     let from = 0;
     try {
       while (true) {
-        let query = sb.from('sales').select('id, sale_group_id, quantity, unit_sold, sale_price, created_at, product_id, product_name_snapshot, product_snapshot, products(name, name_en, shape, unit_small, unit_medium, unit_large, unit_medium_to_small, unit_large_to_medium, other_note)').order('created_at', { ascending: false }).range(from, from + PAGE_SIZE - 1);
+        let query = sb.from('sales').select('id, sale_group_id, quantity, unit_sold, sale_price, created_at, product_id, product_name_snapshot, product_snapshot, products(name, name_en, shape, unit_small, unit_medium, unit_large, unit_medium_to_small, unit_large_to_medium, sale_allowed_units, other_note)').order('created_at', { ascending: false }).range(from, from + PAGE_SIZE - 1);
         if (bounds.start) query = query.gte('created_at', bounds.start);
         if (bounds.end) query = query.lt('created_at', bounds.end);
         const { data, error } = await query;
