@@ -16,18 +16,18 @@
 .best-summary .summary-card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:13px 15px}
 .best-summary .summary-label{font-size:11px;color:var(--text-muted);margin-bottom:4px}
 .best-summary .summary-value{font-size:20px;font-weight:800;color:var(--primary-dark)}
-.best-chart-card{border:1px solid var(--border);border-radius:12px;padding:15px;margin:14px 0 18px;background:var(--surface)}
-.best-chart-title{font-size:14px;font-weight:800;margin:0 0 12px;color:var(--text)}
-.best-chart{display:grid;gap:10px}.best-chart-row{display:grid;grid-template-columns:minmax(90px,1fr) minmax(80px,2fr) auto;align-items:center;gap:10px;min-height:28px}
-.best-chart-name{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.best-chart-track{height:12px;border-radius:99px;background:var(--bg);overflow:hidden}.best-chart-bar{height:100%;border-radius:99px;background:linear-gradient(90deg,#26b5a5,#0d9488);min-width:0}.best-chart-value{font-size:12px;font-weight:800;color:var(--primary-dark);white-space:nowrap}
-.best-table{width:100%;min-width:950px;border-collapse:collapse;table-layout:auto}
+.best-chart-card{border:1px solid var(--border);border-radius:12px;padding:12px;margin:10px 0 12px;background:var(--surface)}
+.best-chart-title{font-size:14px;font-weight:800;margin:0 0 8px;color:var(--text)}
+.best-chart{display:grid;gap:7px}.best-chart-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:3px;min-height:0}
+.best-chart-name{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.best-chart-rank{font-weight:800;color:var(--primary-dark);margin-inline-end:3px}.best-chart-track{grid-column:1/-1;height:8px;border-radius:99px;background:var(--bg);overflow:hidden}.best-chart-bar{height:100%;border-radius:99px;background:linear-gradient(90deg,#26b5a5,#0d9488);min-width:0}.best-chart-value{font-size:12px;font-weight:800;color:var(--primary-dark);white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.best-table{width:100%;min-width:740px;border-collapse:collapse;table-layout:auto}
 .best-table td,.best-table th{padding:11px 8px}
 .best-table .rank{width:55px;text-align:center;font-weight:800;color:var(--primary-dark)}
 .best-product{font-weight:750}.best-en{display:block;font-size:11px;color:var(--text-muted);font-weight:400;margin-top:3px}
 .best-quantity{font-weight:800;white-space:nowrap}.best-revenue{font-weight:750;white-space:nowrap;color:var(--primary-dark)}
 .best-other-units{font-size:12px;line-height:1.7;color:var(--text-muted);white-space:normal;min-width:110px}
 .best-footnote{font-size:12px;color:var(--text-muted);line-height:1.8;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:11px;margin-top:14px}
-@media(max-width:700px){.best-summary{grid-template-columns:1fr 1fr}.best-toolbar input[type=search]{min-width:100%}.best-toolbar select{flex:1}.best-chart-row{grid-template-columns:minmax(75px,1fr) minmax(45px,1.4fr) auto;gap:7px}.best-chart-name,.best-chart-value{font-size:11px}}
+@media(max-width:700px){.best-summary{grid-template-columns:1fr 1fr}.best-toolbar input[type=search]{min-width:100%}.best-toolbar select{flex:1}.best-chart-row{column-gap:6px;row-gap:2px}.best-chart-name,.best-chart-value{font-size:11px}.best-chart-value{max-width:58vw}.best-table{min-width:0;width:100%;border-collapse:separate;border-spacing:0 6px}.best-table thead{display:none}.best-table,.best-table tbody{display:block}.best-table tr{display:block;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:7px 10px;margin:0 0 7px}.best-table td,.best-table th{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:4px 0;border:0}.best-table td::before{content:attr(data-label);font-size:11px;color:var(--text-muted);font-weight:600;white-space:nowrap}.best-table td.rank{width:auto;text-align:right;justify-content:flex-start}.best-table td:nth-child(2){display:block}.best-table td:nth-child(2)::before{display:block;margin-bottom:3px}.best-table td.best-quantity{white-space:normal}}
 </style>
 </head>
 <body class="has-sidebar">
@@ -203,13 +203,14 @@
     if (!filtered.length) { wrap.innerHTML = '<p class="empty-ok">لا توجد منتجات مباعة مطابقة للفترة أو البحث.</p>'; return; }
     const chartItems = filtered.slice(0, 10);
     const maxQuantity = chartItems.length ? chartItems[0].quantityScore : 0;
-    const chart = chartItems.length ? '<div class="best-chart-card"><h3 class="best-chart-title">الكمية المباعة لأعلى 10 منتجات (مكافئ العبوات)</h3><div class="best-chart" role="img" aria-label="مخطط كمية مبيعات أعلى عشرة منتجات بمكافئ العبوات"><div>' + chartItems.map(item => {
+    const chart = chartItems.length ? '<div class="best-chart-card"><h3 class="best-chart-title">الكمية المباعة لأعلى 10 منتجات (مكافئ العبوات)</h3><div class="best-chart" role="img" aria-label="مخطط كمية مبيعات أعلى عشرة منتجات بمكافئ العبوات"><div>' + chartItems.map((item, index) => {
       const percent = maxQuantity ? Math.max(2, item.quantityScore / maxQuantity * 100) : 0;
-      return '<div class="best-chart-row"><span class="best-chart-name" title="' + esc(item.name) + '">' + esc(item.name) + '</span><div class="best-chart-track"><div class="best-chart-bar" style="width:' + percent.toFixed(2) + '%"></div></div><span class="best-chart-value">' + esc(quantityDisplay(item)) + '</span></div>';
+      const quantityText = quantityDisplay(item);
+      return '<div class="best-chart-row"><span class="best-chart-name" title="' + esc(item.name) + '"><span class="best-chart-rank">' + (index + 1) + '.</span>' + esc(item.name) + '</span><span class="best-chart-value" title="' + esc(quantityText) + '">' + esc(quantityText) + '</span><div class="best-chart-track"><div class="best-chart-bar" style="width:' + percent.toFixed(2) + '%"></div></div></div>';
     }).join('') + '</div></div></div>' : '';
     const visible = filtered.slice(0, 50);
     const table = '<div style="overflow-x:auto"><table class="best-table"><thead><tr><th class="rank">الترتيب</th><th>المنتج</th><th>الكمية المباعة (مكافئ العبوات)</th><th>الفواتير التي ظهر بها الصنف</th><th>قيمة البيع</th></tr></thead><tbody>' + visible.map((item, index) => {
-      return '<tr><td class="rank">' + (index + 1) + '</td><td><span class="best-product">' + esc(item.name) + '</span>' + (item.nameEn ? '<span class="best-en">' + esc(item.nameEn) + '</span>' : '') + '</td><td class="best-quantity">' + esc(quantityDisplay(item)) + '</td><td>' + numberFormat.format(item.invoiceKeys.size) + '</td><td class="best-revenue">' + moneyFormat.format(item.revenue) + ' ج.م</td></tr>';
+      return '<tr><td class="rank" data-label="الترتيب">' + (index + 1) + '</td><td data-label="المنتج"><span class="best-product">' + esc(item.name) + '</span>' + (item.nameEn ? '<span class="best-en">' + esc(item.nameEn) + '</span>' : '') + '</td><td class="best-quantity" data-label="الكمية المباعة">' + esc(quantityDisplay(item)) + '</td><td data-label="عدد الفواتير">' + numberFormat.format(item.invoiceKeys.size) + '</td><td class="best-revenue" data-label="قيمة البيع">' + moneyFormat.format(item.revenue) + ' ج.م</td></tr>';
     }).join('') + '</tbody></table></div>' + (filtered.length > 50 ? '<p style="font-size:12px;color:var(--text-muted);margin-top:8px">يعرض أول 50 منتجًا؛ استخدم البحث لتحديد منتج.</p>' : '');
     wrap.innerHTML = chart + table;
   }
