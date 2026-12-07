@@ -38,7 +38,7 @@
 <div id="sidebarOverlay" class="sidebar-overlay"></div>
 <div class="main-content"><div class="card">
   <h2>🏆 المنتجات الأكثر مبيعًا</h2>
-  <p style="font-size:13px;color:var(--text-muted);line-height:1.7">ترتيب الأصناف والرسم حسب الكمية المباعة بعد تحويلها لمكافئ أكبر عبوة مُعرّفة لكل منتج. تظهر الكمية كعبوات كاملة ثم وحدات التغليف المتبقية، بحسب تحويلات المنتج.</p>
+  <p style="font-size:13px;color:var(--text-muted);line-height:1.7">الترتيب والرسم حسب الكمية المباعة. تظهر العبوات أولًا، ثم المتبقي من الشريط أو الأمبول أو الكيس بحسب تغليف كل منتج المسجل في المخزون.</p>
   <div class="best-toolbar">
     <input id="searchBox" type="search" placeholder="ابحث باسم المنتج..." aria-label="ابحث باسم المنتج">
     <select id="rangeSelect" aria-label="الفترة الزمنية">
@@ -53,7 +53,7 @@
   </div>
   <div class="best-summary" id="summary"><div class="summary-card"><div class="summary-label">منتجات تم بيعها</div><div class="summary-value">—</div></div><div class="summary-card"><div class="summary-label">عدد الفواتير</div><div class="summary-value">—</div></div><div class="summary-card"><div class="summary-label">إجمالي قيمة المبيعات</div><div class="summary-value">—</div></div></div>
   <div id="reportWrap"><p class="loading">جاري تحميل المبيعات...</p></div>
-  <p class="best-footnote">تُحوّل الكميات بحسب مستويات التغليف ومعاملات التحويل المسجلة لكل منتج؛ فمثلًا 3 شرائط تصبح علبة إذا كان إعداد المنتج يحدد 3 شرائط للعلبة. الوحدات غير المطابقة لإعداد المنتج أو غير المسموح ببيعها لا تدخل في مكافئ العلب وتظهر للتنبيه داخل خانة الكمية. «الفواتير التي ظهر بها الصنف» توضح عدد الفواتير التي احتوت المنتج، وقيمة البيع هي إجمالي قيمة الصنف بعد الخصم.</p>
+  <p class="best-footnote">تُحسب العبوات والوحدات المتبقية من تغليف كل صنف المسجل في المخزون؛ فالشراب والمستحضرات التي تكون عبوتها وحدة واحدة تظهر بالعبوات، والأصناف التي لها شرائط أو أمبولات أو أكياس يظهر المتبقي منها بعد تحويله. «الفواتير التي ظهر بها الصنف» توضح عدد الفواتير التي احتوت المنتج، وقيمة البيع هي إجمالي قيمة الصنف بعد الخصم.</p>
 </div></div>
 <script src="config.js"></script>
 <script>
@@ -102,14 +102,17 @@
     return { start: cairoMidnightIso(startDate), end: cairoMidnightIso(shiftDate(today, 1)) };
   }
   function unitLabel(unit, quantity, product) {
+    const shape = String(product?.shape || product?.name || product?.name_en || '').toLocaleLowerCase();
+    if (unit === 'piece' && /شراب|syrup|liquid|suspension|solution|قطرة|نقط|drops/.test(shape)) return quantity === 1 ? 'زجاجة' : 'زجاجات';
+    if (unit === 'piece' && /كريم|مرهم|مستحضر|دهان|جل|cream|ointment|cosmetic/.test(shape)) return quantity === 1 ? 'عبوة' : 'عبوات';
     const labels = {
       box: quantity === 1 ? 'علبة' : 'علب', strip: quantity === 1 ? 'شريط' : 'شرائط',
       piece: quantity === 1 ? 'قطعة/حبة' : 'قطع/حبات', ampoule: quantity === 1 ? 'أمبولة' : 'أمبولات',
       sachet: quantity === 1 ? 'كيس' : 'أكياس', vial: quantity === 1 ? 'فيال' : 'فيالات',
       syringe: quantity === 1 ? 'سرنجة' : 'سرنجات', suppository: quantity === 1 ? 'لبوس' : 'لبوس',
-      bottle: quantity === 1 ? 'زجاجة' : 'زجاجات', other: product?.other_note || 'وحدة أخرى'
+      bottle: quantity === 1 ? 'زجاجة' : 'زجاجات', other: product?.other_note || 'أخرى'
     };
-    return labels[unit] || unit || 'وحدة أخرى';
+    return labels[unit] || unit || 'أخرى';
   }
   function positiveFactor(value) {
     const factor = Number(value);
@@ -127,16 +130,19 @@
   }
   function saleConversion(sale, product) {
     const unit = sale.unit_sold;
-    const shape = String(product?.shape || '').trim().toLocaleLowerCase();
-    const unitLevels = productUnitLevels(product);
+    const snapshot = sale.product_snapshot && typeof sale.product_snapshot === 'object' ? sale.product_snapshot : null;
+    const hasSnapshotUnits = snapshot && (snapshot.unit_large || snapshot.unit_medium || snapshot.unit_small);
+    const conversionProduct = hasSnapshotUnits ? {
+      ...(product || {}),
+      unit_large: snapshot.unit_large,
+      unit_large_to_medium: snapshot.unit_large_to_medium,
+      unit_medium: snapshot.unit_medium,
+      unit_medium_to_small: snapshot.unit_medium_to_small,
+      unit_small: snapshot.unit_small
+    } : product;
+    const unitLevels = productUnitLevels(conversionProduct);
     const configuredLevel = unitLevels.find(entry => entry.unit && entry.unit === unit);
-    if (unit === 'piece' && /شراب|syrup|liquid|suspension|solution/.test(shape)) {
-      return { baseQuantity: 0, unconverted: true, label: 'وحدة صغيرة تحتاج مراجعة (شكل المنتج: شراب)' };
-    }
-    if (!configuredLevel) return { baseQuantity: 0, unconverted: true, label: 'غير مطابقة لإعداد المنتج: ' + unitLabel(unit, 2, product) };
-    if (configuredLevel.level === 'small' && product.retail_allowed === false) {
-      return { baseQuantity: 0, unconverted: true, label: 'وحدة صغيرة غير مسموح ببيعها: ' + unitLabel(unit, 2, product) };
-    }
+    if (!configuredLevel) return { baseQuantity: 0, unconverted: true, unit };
     return { baseQuantity: (Number(sale.quantity) || 0) * configuredLevel.factor, unconverted: false };
   }
   function quantityDisplay(item) {
@@ -155,17 +161,22 @@
       parts.push(quantityFormat.format(remaining) + ' ' + unitLabel(fallback, remaining, item.product));
     }
     const converted = parts.join(' + ');
-    const unresolved = [...item.unconvertedUnits.entries()].map(([label, qty]) => quantityFormat.format(Math.round(qty)) + ' (' + label + ')').join('، ');
-    if (converted && unresolved) return converted + '؛ للمراجعة: ' + unresolved;
+    const unresolved = [...item.unconvertedUnits.entries()].map(([unit, qty]) => {
+      const count = Math.round(qty);
+      return quantityFormat.format(count) + ' ' + unitLabel(unit, count, item.product);
+    }).join(' + ');
+    if (converted && unresolved) return converted + ' + ' + unresolved;
     if (converted) return converted;
-    return unresolved ? 'للمراجعة: ' + unresolved : '—';
+    return unresolved || '—';
   }
   function aggregate(sales) {
     const products = new Map();
     const invoiceKeys = new Set();
     let totalRevenue = 0;
     for (const sale of sales) {
-      const product = Array.isArray(sale.products) ? sale.products[0] : sale.products;
+      const currentProduct = Array.isArray(sale.products) ? sale.products[0] : sale.products;
+      const snapshotProduct = sale.product_snapshot && typeof sale.product_snapshot === 'object' ? sale.product_snapshot : null;
+      const product = currentProduct || snapshotProduct;
       const name = product?.name || sale.product_name_snapshot || 'منتج محذوف';
       const identity = sale.product_id || ('name:' + name.trim().toLocaleLowerCase());
       const invoiceKey = sale.sale_group_id ? 'invoice:' + sale.sale_group_id : 'sale:' + sale.id;
@@ -177,7 +188,10 @@
       }
       const quantity = Number(sale.quantity) || 0;
       const converted = saleConversion(sale, product);
-      if (converted.unconverted) item.unconvertedUnits.set(converted.label, (item.unconvertedUnits.get(converted.label) || 0) + quantity);
+      if (converted.unconverted) {
+        const unit = sale.unit_sold || 'other';
+        item.unconvertedUnits.set(unit, (item.unconvertedUnits.get(unit) || 0) + quantity);
+      }
       else item.baseQuantity += converted.baseQuantity;
       item.invoiceKeys.add(invoiceKey);
       item.revenue += Number(sale.sale_price) || 0;
@@ -224,7 +238,7 @@
     let from = 0;
     try {
       while (true) {
-        let query = sb.from('sales').select('id, sale_group_id, quantity, unit_sold, sale_price, created_at, product_id, product_name_snapshot, products(name, name_en, shape, retail_allowed, unit_small, unit_medium, unit_large, unit_medium_to_small, unit_large_to_medium, other_note)').order('created_at', { ascending: false }).range(from, from + PAGE_SIZE - 1);
+        let query = sb.from('sales').select('id, sale_group_id, quantity, unit_sold, sale_price, created_at, product_id, product_name_snapshot, product_snapshot, products(name, name_en, shape, unit_small, unit_medium, unit_large, unit_medium_to_small, unit_large_to_medium, other_note)').order('created_at', { ascending: false }).range(from, from + PAGE_SIZE - 1);
         if (bounds.start) query = query.gte('created_at', bounds.start);
         if (bounds.end) query = query.lt('created_at', bounds.end);
         const { data, error } = await query;
