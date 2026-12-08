@@ -306,6 +306,32 @@
     text-overflow: ellipsis;
   }
 
+  /* في حساب الأدمن: مساحة مستقلة للإجراءات حتى لا تختفي */
+  #salesTableWrap table.is-admin th:nth-child(1),
+  #salesTableWrap table.is-admin td:nth-child(1) { width: 35%; }
+  #salesTableWrap table.is-admin th:nth-child(2),
+  #salesTableWrap table.is-admin td:nth-child(2) { width: 16%; }
+  #salesTableWrap table.is-admin th:nth-child(3),
+  #salesTableWrap table.is-admin td:nth-child(3) { width: 15%; }
+  #salesTableWrap table.is-admin th:nth-child(4),
+  #salesTableWrap table.is-admin td:nth-child(4) { width: 17%; }
+  #salesTableWrap table.is-admin th:nth-child(7),
+  #salesTableWrap table.is-admin td:nth-child(7) {
+    display: table-cell;
+    width: 17%;
+    white-space: normal;
+    text-align: center;
+  }
+  #salesTableWrap table.is-admin td:nth-child(7) button {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    margin: 2px 0;
+    padding: 4px 2px;
+    font-size: 10px;
+    line-height: 1.2;
+  }
+
   /* العميل والوقت يظهران في التفاصيل على الكمبيوتر فقط */
   #salesTableWrap th:nth-child(5),
   #salesTableWrap td:nth-child(5),
@@ -3858,7 +3884,7 @@ async function loadRecentSales() {
 
 
   let html =
-    '<table>' +
+    '<table class="sales-history-table' + (isAdmin ? ' is-admin' : '') + '">' +
 
     '<thead>' +
 
