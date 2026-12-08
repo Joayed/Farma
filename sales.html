@@ -764,6 +764,12 @@ const UNIT_LABELS = {
   other: 'أخرى'
 };
 
+function formatSalePrice(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return '0';
+  return String(Math.round((number + Number.EPSILON) * 100) / 100);
+}
+
 
 let currentUser = null;
 let isAdmin = false;
@@ -3940,7 +3946,7 @@ async function loadRecentSales() {
       '</td>' +
 
       '<td>' +
-      s.sale_price +
+      formatSalePrice(s.sale_price) +
       ' ج</td>' +
 
       '<td>' +
