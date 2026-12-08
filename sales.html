@@ -262,6 +262,65 @@
   }
 }
 </style>
+<style>
+/* سجل المبيعات على الهاتف: عرض مضغوط وواضح مثل جدول الصيدلية */
+@media (max-width: 600px) {
+  #salesTableWrap {
+    width: 100%;
+    overflow-x: hidden;
+  }
+
+  #salesTableWrap table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+    font-size: 13px;
+  }
+
+  #salesTableWrap th,
+  #salesTableWrap td {
+    padding: 8px 4px;
+    line-height: 1.25;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+
+  /* الأعمدة الأساسية: المنتج، الكمية، السعر، البائع */
+  #salesTableWrap th:nth-child(1),
+  #salesTableWrap td:nth-child(1) {
+    width: 45%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #salesTableWrap th:nth-child(2),
+  #salesTableWrap td:nth-child(2) { width: 19%; }
+
+  #salesTableWrap th:nth-child(3),
+  #salesTableWrap td:nth-child(3) { width: 17%; }
+
+  #salesTableWrap th:nth-child(4),
+  #salesTableWrap td:nth-child(4) {
+    width: 19%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* العميل والوقت يظهران في التفاصيل على الكمبيوتر فقط */
+  #salesTableWrap th:nth-child(5),
+  #salesTableWrap td:nth-child(5),
+  #salesTableWrap th:nth-child(6),
+  #salesTableWrap td:nth-child(6) {
+    display: none;
+  }
+
+  #salesTableWrap th {
+    font-size: 11px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+}
+</style>
 </head>
 <body class="has-sidebar">
 
