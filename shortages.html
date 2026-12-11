@@ -182,8 +182,20 @@
       return;
     }
 
-    const ids = data.map(s => s.product_id);
-    const { data: unitsData } = await sb.from('products').select('id, name, name_en, supplier, active_ingredient, concentration, drug_type, classification, qr_code, retail_allowed, sale_allowed_units, unit_large, unit_large_to_medium, unit_medium, unit_medium_to_small, unit_small, other_note').in('id', ids);
+    const ids = data.map(s => s.product_id).filter(Boolean);
+    // لا ترسل أكثر من 100 معرّف في طلب واحد؛ قائمة النواقص قد تحتوي على 600+ صنف،
+    // وطلب IN طويل يفشل بصمت ثم يجعل الكود يعرض الرصيد الخام كأنه علب.
+    const unitsData = [];
+    const unitsSelect = 'id, name, name_en, supplier, active_ingredient, concentration, drug_type, classification, qr_code, retail_allowed, sale_allowed_units, unit_large, unit_large_to_medium, unit_medium, unit_medium_to_small, unit_small, other_note';
+    for (let start = 0; start < ids.length; start += 100) {
+      const batch = ids.slice(start, start + 100);
+      const { data: batchData, error: unitsError } = await sb.from('products').select(unitsSelect).in('id', batch);
+      if (unitsError) {
+        wrap.innerHTML = '<p style="color:#f28b82;">تعذّر تحميل تحويلات وحدات المخزون بدقة. لم يتم عرض كميات افتراضية.</p>';
+        return;
+      }
+      unitsData.push(...(batchData || []));
+    }
     const { data: recentSales } = await sb.from('sales').select('product_id, created_at').in('product_id', ids).order('created_at', { ascending: false }).limit(5000);
     const latestSaleDates = {};
     (recentSales || []).forEach(sale => { if (!latestSaleDates[sale.product_id]) latestSaleDates[sale.product_id] = sale.created_at; });
