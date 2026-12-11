@@ -258,13 +258,9 @@
   }
   function formatDynamicQuantity(product, quantity) {
     let qty = Math.max(0, Number(quantity) || 0);
-    const originalQty = qty;
     if (!product) return formatUnitCount(qty, 'وحدة مخزون');
-    // الأصناف غير القابلة للتجزئة يُخزَّن رصيدها بوحدة العلبة داخليًا.
-    if (product.retail_allowed === false && product.unit_medium) return formatUnitCount(qty, unitLabel(product, 'medium'));
     const mediumToSmall = Number(product.unit_medium_to_small) || 1;
     const largeToMedium = Number(product.unit_large_to_medium) || 1;
-    const allowed = allowedDisplayLevels(product);
     const parts = [];
     const levels = [
       { level: 'large', ratio: mediumToSmall * largeToMedium },
@@ -272,29 +268,19 @@
       { level: 'small', ratio: 1 }
     ];
     for (const item of levels) {
-      // اعرض الرصيد بوحدات التغليف المعروفة أولًا (علب ثم شرائط)،
-      // حتى لو لم تكن مفعّلة كوحدة بيع منفردة. الوحدة الأصغر وحدها
-      // تظل مشروطة بالسماح ببيعها وبوجود اسم صريح لها.
       if (!product['unit_' + item.level] || item.ratio <= 0) continue;
-      if (item.level === 'small' && !allowed.includes('small')) continue;
       const count = Math.floor((qty + 1e-9) / item.ratio);
       if (count > 0) {
         parts.push(formatUnitCount(count, unitLabel(product, item.level)));
         qty = Math.max(0, qty - count * item.ratio);
       }
     }
-    if (qty > 1e-9 && unitLabel(product, 'small')) {
-      const smallLabel = unitLabel(product, 'small');
-      parts.push(formatUnitCount(qty, smallLabel) + (allowed.includes('small') ? '' : ' (داخل العبوة)'));
+    if (qty > 1e-9 && !parts.length) {
+      parts.push(formatUnitCount(qty, unitLabel(product, 'small') || unitLabel(product, 'medium') || 'وحدة مخزون'));
     }
     if (!parts.length) {
-      // لا تعرض "0" إذا كان هناك رصيد أقل من وحدة التغليف؛ اعرض الرصيد الحقيقي.
-      if (originalQty > 0 && unitLabel(product, 'small')) {
-        return formatUnitCount(originalQty, unitLabel(product, 'small')) +
-          (allowed.includes('small') ? '' : ' (داخل العبوة)');
-      }
       const packageLevel = ['large', 'medium'].find(level => product['unit_' + level]);
-      const displayLevel = packageLevel || (allowed.includes('small') && product.unit_small ? 'small' : null);
+      const displayLevel = packageLevel || (product.unit_small ? 'small' : null);
       return '0 ' + (displayLevel ? unitLabel(product, displayLevel) : 'وحدة');
     }
     return parts.join(' + ');
