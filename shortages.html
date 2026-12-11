@@ -266,16 +266,16 @@
     const remainderAfterBoxes = qty % perBox;
     const mediumLabel = unitLabel(product, 'medium') || 'وحدة';
     const finestLabel = unitLabel(product, 'small') || 'وحدة';
-    if (perBox <= 1) return formatUnitCount(qty, 'علبة');
+    if (perBox <= 1) return qty + ' علبة';
     if (product.unit_large) {
-      const leftoverMedium = Math.floor(remainderAfterBoxes / field4);
-      const leftoverFinest = remainderAfterBoxes % field4;
-      return formatUnitCount(boxes, unitLabel(product, 'large') || 'علبة') +
-        (leftoverMedium > 0 ? ' + ' + formatUnitCount(leftoverMedium, mediumLabel) : '') +
-        (leftoverFinest > 0 ? ' + ' + formatUnitCount(leftoverFinest, finestLabel) : '');
+      const leftoverMedium = field4 > 0 ? Math.floor(remainderAfterBoxes / field4) : 0;
+      const leftoverFinest = field4 > 0 ? remainderAfterBoxes % field4 : remainderAfterBoxes;
+      return boxes + ' علبة' +
+        (leftoverMedium > 0 ? ' + ' + leftoverMedium + ' ' + mediumLabel : '') +
+        (leftoverFinest > 0 ? ' + ' + leftoverFinest + ' ' + finestLabel : '');
     }
-    return formatUnitCount(boxes, mediumLabel) +
-      (remainderAfterBoxes > 0 ? ' + ' + formatUnitCount(remainderAfterBoxes, finestLabel) : '');
+    return boxes + ' علبة' +
+      (remainderAfterBoxes > 0 ? ' + ' + remainderAfterBoxes + ' ' + finestLabel : '');
   }
   function formatMinimumBoxes(product, boxes) {
     return (Number(boxes) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
