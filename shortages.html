@@ -258,6 +258,7 @@
   }
   function formatDynamicQuantity(product, quantity) {
     let qty = Math.max(0, Number(quantity) || 0);
+    const originalQty = qty;
     if (!product) return formatUnitCount(qty, 'وحدة مخزون');
     // الأصناف غير القابلة للتجزئة يُخزَّن رصيدها بوحدة العلبة داخليًا.
     if (product.retail_allowed === false && product.unit_medium) return formatUnitCount(qty, unitLabel(product, 'medium'));
@@ -282,11 +283,16 @@
         qty = Math.max(0, qty - count * item.ratio);
       }
     }
-    if (qty > 1e-9 && allowed.includes('small') && unitLabel(product, 'small')) {
+    if (qty > 1e-9 && unitLabel(product, 'small')) {
       const smallLabel = unitLabel(product, 'small');
-      parts.push(formatUnitCount(qty, smallLabel));
+      parts.push(formatUnitCount(qty, smallLabel) + (allowed.includes('small') ? '' : ' (داخل العبوة)'));
     }
     if (!parts.length) {
+      // لا تعرض "0" إذا كان هناك رصيد أقل من وحدة التغليف؛ اعرض الرصيد الحقيقي.
+      if (originalQty > 0 && unitLabel(product, 'small')) {
+        return formatUnitCount(originalQty, unitLabel(product, 'small')) +
+          (allowed.includes('small') ? '' : ' (داخل العبوة)');
+      }
       const packageLevel = ['large', 'medium'].find(level => product['unit_' + level]);
       const displayLevel = packageLevel || (allowed.includes('small') && product.unit_small ? 'small' : null);
       return '0 ' + (displayLevel ? unitLabel(product, displayLevel) : 'وحدة');
