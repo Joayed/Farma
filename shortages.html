@@ -257,6 +257,8 @@
     return product && product.unit_large ? largeToMedium * mediumToSmall : mediumToSmall;
   }
   function formatDynamicQuantity(product, quantity) {
+    // المخزون محفوظ بأصغر وحدة: فكّه دائمًا إلى أكبر عبوة ثم الباقي.
+    // مثال: 161 قطعة، 3 شرائط/علبة، 10 قطع/شريط = 5 علب + 1 شريط + 1 قطعة.
     let qty = Math.max(0, Number(quantity) || 0);
     if (!product) return formatUnitCount(qty, 'وحدة مخزون');
     const mediumToSmall = Number(product.unit_medium_to_small) || 1;
@@ -288,6 +290,12 @@
   function formatMinimumBoxes(product, boxes) {
     return (Number(boxes) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
   }
+  function shortageBoxesNeeded(product, currentSmallestUnits, minimumBoxes) {
+    const perBox = totalSmallPerBox(product) || 1;
+    const targetUnits = (Number(minimumBoxes) || 0) * perBox;
+    const missingUnits = Math.max(0, targetUnits - (Number(currentSmallestUnits) || 0));
+    return Math.ceil(Math.max(0, missingUnits - 1e-9) / perBox);
+  }
   function renderLowStock() {
     const wrap = document.getElementById('lowStockWrap');
     const term = (document.getElementById('shortagesSearch').value || '').trim().toLowerCase();
@@ -306,13 +314,14 @@
     });
     rows.sort((a,b) => sort === 'stock' ? Number(a.quantity_smallest_unit)-Number(b.quantity_smallest_unit) : sort === 'recent' ? (Date.parse(lowStockLatestSaleDates[b.product_id] || '') || 0) - (Date.parse(lowStockLatestSaleDates[a.product_id] || '') || 0) : String(a.name || '').localeCompare(String(b.name || ''), 'ar'));
     if (!rows.length) { wrap.innerHTML = '<p class="empty-ok">لا توجد نتائج مطابقة للفلاتر الحالية</p>'; return; }
-    let html = '<table class="shortages-table"><colgroup><col class="col-product"><col class="col-available"><col class="col-min"><col class="col-supply"></colgroup><thead><tr><th>المنتج</th><th>المتاح</th><th>الحد الأدنى</th><th>كمية التوريد (علب)</th></tr></thead><tbody>';
+    let html = '<table class="shortages-table"><colgroup><col class="col-product"><col class="col-available"><col class="col-min"><col class="col-needed"><col class="col-supply"></colgroup><thead><tr><th>المنتج</th><th>المتاح (علب + الباقي)</th><th>الحد الأدنى</th><th>المطلوب للوصول للحد</th><th>كمية التوريد (علب)</th></tr></thead><tbody>';
     for (const s of rows) {
       const product = lowStockUnitsMap[s.product_id] || {};
       const currentSmallestUnits = Number(s.quantity_smallest_unit) || 0;
       const minimumBoxes = Number(s.min_stock_threshold) || 0;
+      const neededBoxes = shortageBoxesNeeded(product, currentSmallestUnits, minimumBoxes);
       const zero = currentSmallestUnits <= 0;
-      html += '<tr><td>' + escapeHtml(s.name) + '</td><td class="' + (zero ? 'critical' : 'warning') + '">' + escapeHtml(formatDynamicQuantity(product, currentSmallestUnits)) + (zero ? ' (خلص!)' : '') + '</td><td>' + escapeHtml(formatMinimumBoxes(product, minimumBoxes)) + ' علبة</td><td><input type="number" min="1" step="1" class="qty-input" id="qty_' + s.product_id + '" placeholder="عدد العلب" ' + (shortageOrderMode ? '' : 'disabled') + '></td></tr>';
+      html += '<tr><td>' + escapeHtml(s.name) + '</td><td class="' + (zero ? 'critical' : 'warning') + '">' + escapeHtml(formatDynamicQuantity(product, currentSmallestUnits)) + (zero ? ' (خلص!)' : '') + '</td><td>' + escapeHtml(formatMinimumBoxes(product, minimumBoxes)) + ' علبة</td><td>' + neededBoxes + ' علبة</td><td><input type="number" min="1" step="1" class="qty-input" id="qty_' + s.product_id + '" value="' + neededBoxes + '" placeholder="عدد العلب" ' + (shortageOrderMode ? '' : 'disabled') + '></td></tr>';
     }
     wrap.innerHTML = html + '</tbody></table>';
   }
