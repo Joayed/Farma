@@ -257,35 +257,25 @@
     return product && product.unit_large ? largeToMedium * mediumToSmall : mediumToSmall;
   }
   function formatDynamicQuantity(product, quantity) {
-    // المخزون محفوظ بأصغر وحدة: فكّه دائمًا إلى أكبر عبوة ثم الباقي.
-    // مثال: 161 قطعة، 3 شرائط/علبة، 10 قطع/شريط = 5 علب + 1 شريط + 1 قطعة.
-    let qty = Math.max(0, Number(quantity) || 0);
+    const qty = Math.max(0, Number(quantity) || 0);
     if (!product) return formatUnitCount(qty, 'وحدة مخزون');
-    const mediumToSmall = Number(product.unit_medium_to_small) || 1;
-    const largeToMedium = Number(product.unit_large_to_medium) || 1;
-    const parts = [];
-    const levels = [
-      { level: 'large', ratio: mediumToSmall * largeToMedium },
-      { level: 'medium', ratio: mediumToSmall },
-      { level: 'small', ratio: 1 }
-    ];
-    for (const item of levels) {
-      if (!product['unit_' + item.level] || item.ratio <= 0) continue;
-      const count = Math.floor((qty + 1e-9) / item.ratio);
-      if (count > 0) {
-        parts.push(formatUnitCount(count, unitLabel(product, item.level)));
-        qty = Math.max(0, qty - count * item.ratio);
-      }
+    const field3 = Number(product.unit_large_to_medium) || 1;
+    const field4 = Number(product.unit_medium_to_small) || 1;
+    const perBox = totalSmallPerBox(product) || 1;
+    const boxes = Math.floor(qty / perBox);
+    const remainderAfterBoxes = qty % perBox;
+    const mediumLabel = unitLabel(product, 'medium') || 'وحدة';
+    const finestLabel = unitLabel(product, 'small') || 'وحدة';
+    if (perBox <= 1) return formatUnitCount(qty, 'علبة');
+    if (product.unit_large) {
+      const leftoverMedium = Math.floor(remainderAfterBoxes / field4);
+      const leftoverFinest = remainderAfterBoxes % field4;
+      return formatUnitCount(boxes, unitLabel(product, 'large') || 'علبة') +
+        (leftoverMedium > 0 ? ' + ' + formatUnitCount(leftoverMedium, mediumLabel) : '') +
+        (leftoverFinest > 0 ? ' + ' + formatUnitCount(leftoverFinest, finestLabel) : '');
     }
-    if (qty > 1e-9 && !parts.length) {
-      parts.push(formatUnitCount(qty, unitLabel(product, 'small') || unitLabel(product, 'medium') || 'وحدة مخزون'));
-    }
-    if (!parts.length) {
-      const packageLevel = ['large', 'medium'].find(level => product['unit_' + level]);
-      const displayLevel = packageLevel || (product.unit_small ? 'small' : null);
-      return '0 ' + (displayLevel ? unitLabel(product, displayLevel) : 'وحدة');
-    }
-    return parts.join(' + ');
+    return formatUnitCount(boxes, mediumLabel) +
+      (remainderAfterBoxes > 0 ? ' + ' + formatUnitCount(remainderAfterBoxes, finestLabel) : '');
   }
   function formatMinimumBoxes(product, boxes) {
     return (Number(boxes) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
