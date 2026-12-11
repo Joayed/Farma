@@ -289,8 +289,10 @@
   #salesTableWrap th:nth-child(1),
   #salesTableWrap td:nth-child(1) {
     width: 45%;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    word-break: normal;
   }
 
   #salesTableWrap th:nth-child(2),
