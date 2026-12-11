@@ -33,7 +33,7 @@ button{padding:11px 18px;background:var(--primary);color:#fff;border:none;border
 
 /* Shortages table: fit all columns in the viewport without horizontal scrolling. */
 .shortages-table{min-width:0!important;width:100%;table-layout:fixed}
-.shortages-table .col-product{width:30%}.shortages-table .col-available{width:22%}.shortages-table .col-min{width:14%}.shortages-table .col-needed{width:17%}.shortages-table .col-supply{width:17%}
+.shortages-table .col-product{width:38%}.shortages-table .col-available{width:23%}.shortages-table .col-min{width:15%}.shortages-table .col-supply{width:24%}
 .shortages-table th,.shortages-table td{white-space:normal;word-break:break-word;padding:9px 6px}
 .shortages-table .qty-input{width:100%;min-width:0;margin:0;padding:8px 5px;font-size:12px}
 @media (max-width:480px){.shortages-table{font-size:11px}.shortages-table th{font-size:10px}.shortages-table th,.shortages-table td{padding:7px 3px}.shortages-table .qty-input{font-size:11px;padding:7px 3px}}
