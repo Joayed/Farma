@@ -196,7 +196,12 @@
       }
       unitsData.push(...(batchData || []));
     }
-    const { data: recentSales } = await sb.from('sales').select('product_id, created_at').in('product_id', ids).order('created_at', { ascending: false }).limit(5000);
+    // اجلب أحدث المبيعات من السجل مباشرةً بدل إرسال قائمة IDs طويلة؛
+    // قائمة كل أصناف النواقص كانت تتجاوز طول الطلب وتُسقط تواريخ من الفلتر.
+    const { data: recentSales } = await sb.from('sales')
+      .select('product_id, created_at')
+      .order('created_at', { ascending: false })
+      .limit(5000);
     const latestSaleDates = {};
     (recentSales || []).forEach(sale => { if (!latestSaleDates[sale.product_id]) latestSaleDates[sale.product_id] = sale.created_at; });
     const unitsMap = {};
