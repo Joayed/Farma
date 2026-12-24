@@ -63,14 +63,25 @@ document.getElementById('logoutBtn').addEventListener('click',async()=>{await sb
 function esc(s){const d=document.createElement('div');d.textContent=s==null?'':String(s);return d.innerHTML}
 function dFormat(v){return new Date(v).toLocaleString('ar-EG',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})}
 
+async function fetchAllCustomerRows(queryFactory){
+  const rows=[];
+  const pageSize=1000;
+  for(let offset=0;;offset+=pageSize){
+    const{data,error}=await queryFactory().range(offset,offset+pageSize-1);
+    if(error)return{data:null,error};
+    rows.push(...(data||[]));
+    if(!data||data.length<pageSize)return{data:rows,error:null};
+  }
+}
+
 async function loadCustomers(){
   const wrap=document.getElementById('customersWrap');
   const [{data:custs,error},{data:ledger},{data:sales},{data:followups},{data:products},{data:invoices},{data:employees}]=await Promise.all([
     sb.from('customers').select('id,name,phone,whatsapp,area,address,location,notes,category,status,credit_limit,created_at').order('name'),
     sb.from('customer_ledger').select('id,customer_id,amount,note,created_at,created_by,created_by_name_snapshot,profiles(full_name)'),
-    sb.from('sales').select('id,sale_group_id,customer_id,product_id,product_name_snapshot,quantity,unit_sold,sale_price,created_at,products(name)').not('customer_id','is',null).order('created_at',{ascending:false}),
+    fetchAllCustomerRows(()=>sb.from('sales').select('id,sale_group_id,customer_id,product_id,product_name_snapshot,quantity,unit_sold,sale_price,created_at,products(name)').not('customer_id','is',null).order('created_at',{ascending:false})),
     sb.from('customer_followups').select('id,customer_id,followup_type,product_id,product_name_snapshot,note,next_followup_date,status,created_at,created_by,created_by_name_snapshot,assigned_to,assigned_to_name_snapshot,completed_by,completed_by_name_snapshot,products(name),profiles(full_name)').order('created_at',{ascending:false}),
-    sb.from('products').select('id,name').order('name'),sb.from('invoices').select('sale_group_id,invoice_number,customer_id,total,paid_amount,remaining_amount,payment_status,created_at').order('created_at',{ascending:false}),sb.from('profiles').select('id,full_name').order('full_name')
+    sb.from('products').select('id,name').order('name'),fetchAllCustomerRows(()=>sb.from('invoices').select('sale_group_id,invoice_number,customer_id,total,paid_amount,remaining_amount,payment_status,created_at').order('created_at',{ascending:false})),sb.from('profiles').select('id,full_name').order('full_name')
   ]);
   if(error){wrap.innerHTML='<p style="color:#dc2626">تعذّر تحميل العملاء: '+esc(error.message)+'</p>';return}
   ledgerCache=ledger||[];salesCache=sales||[];followupsCache=followups||[];productsCache=products||[];invoicesCache=invoices||[];employeesCache=employees||[];
