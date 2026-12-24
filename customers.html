@@ -13,7 +13,7 @@
 .tab-pane{display:none}.tab-pane.active{display:block}
 .ledger-row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px}.ledger-row:last-child{border-bottom:0}.ledger-note{color:var(--text-muted);font-size:11px;margin-top:2px}.ledger-amt.debt{color:var(--danger);font-weight:700}.ledger-amt.pay{color:var(--primary-dark);font-weight:700}
 .balance-box{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:14px 16px;text-align:center;margin-bottom:14px}.balance-box .amount{font-size:24px;font-weight:800}.balance-box .amount.zero{color:var(--text-muted)}.balance-box .amount.pos{color:var(--danger)}
-.purchase-row{padding:9px 0;border-bottom:1px solid var(--border);font-size:13px;display:flex;justify-content:space-between}.purchase-row:last-child{border-bottom:0}
+.purchase-row{padding:9px 0;border-bottom:1px solid var(--border);font-size:13px;display:flex;justify-content:space-between}.purchase-row:last-child{border-bottom:0}.invoice-link{border:0;background:transparent;color:var(--primary-dark);font:inherit;font-weight:800;padding:0;margin:0;cursor:pointer;text-decoration:underline}.invoice-link:hover{color:var(--primary)}.invoice-detail-overlay{position:fixed;inset:0;background:rgba(15,23,27,.55);display:flex;align-items:flex-start;justify-content:center;z-index:4000;padding:18px;overflow-y:auto}.invoice-detail-paper{background:#fff;border-radius:12px;padding:18px;max-width:560px;width:100%;margin-top:12px;box-shadow:0 20px 50px rgba(0,0,0,.25)}.invoice-detail-head{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:12px}.invoice-detail-head h3{margin:0;color:var(--primary-dark);font-size:17px}.invoice-detail-close{border:0;background:transparent;color:var(--text-muted);font-size:24px;padding:0;margin:0;line-height:1;cursor:pointer}.invoice-detail-meta{font-size:12px;color:var(--text-muted);line-height:1.8;margin-bottom:10px}.invoice-detail-table{width:100%;min-width:0!important;font-size:12px}.invoice-detail-table th,.invoice-detail-table td{padding:7px 5px}.invoice-detail-summary{border-top:1px solid var(--border);margin-top:8px;padding-top:9px;font-size:13px;line-height:2}.invoice-detail-summary div{display:flex;justify-content:space-between;gap:12px}.invoice-detail-summary strong{color:var(--primary-dark)}
 .msg{margin-top:8px}
 .followup-row{padding:10px 0;border-bottom:1px solid var(--border);font-size:13px}.followup-row:last-child{border-bottom:0}.followup-row.done{opacity:.55}.followup-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.followup-type{font-weight:700}.followup-type.call{color:var(--primary-dark)}.followup-type.complaint{color:var(--danger)}.followup-type.chronic_medication{color:var(--warning)}.followup-type.note{color:var(--text)}.followup-meta{font-size:11px;color:var(--text-muted);margin-top:3px}.followup-actions{display:flex;gap:6px}.followup-actions button{padding:4px 9px;font-size:11px;margin:0}.followup-next{font-size:11px;font-weight:700;margin-top:4px}.followup-next.overdue{color:var(--danger)}.followup-next.soon{color:var(--warning)}
 .followup-form{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px}.followup-form label{margin-top:0}
@@ -243,10 +243,34 @@ function renderHistoryTab(c){
     h='<p class="loading">مفيش مشتريات مسجلة لهذا العميل</p>';
   }else{
     list.forEach(g=>{
-      h+='<div class="purchase-row"><span><strong>فاتورة #'+esc(g.invoice?.invoice_number||'—')+'</strong><br>'+dFormat(g.created_at)+' — '+g.items+' صنف</span><span>'+g.total.toFixed(2)+' ج<br><small>متبقي '+Number(g.invoice?.remaining_amount||0).toFixed(2)+' ج</small></span></div>';
+      h+='<div class="purchase-row"><span><button type="button" class="invoice-link" data-invoice-key="'+esc(g.key)+'">فاتورة #'+esc(g.invoice?.invoice_number||'—')+'</button><br>'+dFormat(g.created_at)+' — '+g.items+' صنف</span><span>'+g.total.toFixed(2)+' ج<br><small>متبقي '+Number(g.invoice?.remaining_amount||0).toFixed(2)+' ج</small></span></div>';
     });
   }
   pane.innerHTML=h;
+  pane.querySelectorAll('.invoice-link').forEach(button=>button.addEventListener('click',()=>openInvoiceDetails(c.id,button.dataset.invoiceKey)));
+}
+
+function openInvoiceDetails(customerId,key){
+  const customer=customersCache.find(c=>c.id===customerId);
+  if(!customer)return;
+  const rows=salesCache.filter(s=>s.customer_id===customerId&&(s.sale_group_id===key||(!s.sale_group_id&&key==='single-'+s.id)));
+  if(!rows.length)return;
+  const invoice=invoicesCache.find(i=>i.sale_group_id===key)||null;
+  const labels={box:'علبة',strip:'شريط',piece:'قطعة',ampoule:'أمبولة',sachet:'كيس',vial:'فيال',syringe:'سرنجة',suppository:'لبوس',bottle:'زجاجة',tube:'أنبوبة',dropper:'قطّارة',pack:'عبوة'};
+  const fallbackTotal=rows.reduce((sum,row)=>sum+Number(row.sale_price||0),0);
+  const total=Number(invoice?.total??fallbackTotal);
+  const paid=Number(invoice?.paid_amount||0);
+  const remaining=Number(invoice?.remaining_amount??Math.max(0,total-paid));
+  const status=invoice?.payment_status==='paid'?'مدفوع بالكامل':invoice?.payment_status==='partial'?'مدفوع جزئيًا':remaining>0?'آجل بالكامل':'مدفوع بالكامل';
+  const invoiceLabel=invoice?.invoice_number?'#'+invoice.invoice_number:'#—';
+  const itemRows=rows.map(row=>'<tr><td>'+esc(row.products?.name||row.product_name_snapshot||'—')+'</td><td>'+Number(row.quantity||0).toLocaleString('ar-EG')+' '+esc(labels[row.unit_sold]||row.unit_sold||'')+'</td><td>'+Number(row.sale_price||0).toFixed(2)+' ج</td></tr>').join('');
+  const overlay=document.createElement('div');
+  overlay.className='invoice-detail-overlay';
+  overlay.innerHTML='<div class="invoice-detail-paper" role="dialog" aria-modal="true"><div class="invoice-detail-head"><h3>تفاصيل الفاتورة '+esc(invoiceLabel)+'</h3><button type="button" class="invoice-detail-close" aria-label="إغلاق">×</button></div><div class="invoice-detail-meta">العميل: '+esc(customer.name)+'<br>التاريخ: '+dFormat(rows[0].created_at)+'<br>الحالة: '+esc(status)+'</div><table class="invoice-detail-table"><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th></tr></thead><tbody>'+itemRows+'</tbody></table><div class="invoice-detail-summary"><div><span>الإجمالي</span><strong>'+total.toFixed(2)+' ج.م</strong></div><div><span>المدفوع</span><strong>'+paid.toFixed(2)+' ج.م</strong></div><div><span>المتبقي</span><strong>'+remaining.toFixed(2)+' ج.م</strong></div></div></div>';
+  document.body.appendChild(overlay);
+  const close=()=>overlay.remove();
+  overlay.querySelector('.invoice-detail-close').addEventListener('click',close);
+  overlay.addEventListener('click',event=>{if(event.target===overlay)close()});
 }
 
 function renderFollowupsTab(c){
